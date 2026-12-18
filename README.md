@@ -1,4 +1,4 @@
-# NDKEngine v0.5.8
+# NDKEngine v0.6.0
 **Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0. Para el estado actual, ver [migración sin DEX](docs/VALIDATION_0.5.1.md) y [auditoría histórica de los 42 puntos](docs/VALIDATION_0.5.0.md).
 
 ## Objetivo
@@ -128,3 +128,9 @@ Arrastre con captura del punto inicial, invalidación localizada y rasterizado p
 - `interaction.hpp`: captura táctil de dos punteros, zoom, doble toque, desplazamiento en dos ejes, interpolación y transición de paneles bajo reloj del llamador. No se añade ningún temporizador o hilo residente.
 - Studio: nuevos ejemplos bajo Datos, caché acotada de gradientes, pan/zoom de la muestra RGBA, búsqueda editable mediante el puente de texto existente. El ZIP completo sustituye a 0.5.7; el diferencial no elimina archivos.
 - Consultar `docs/VALIDATION_0.5.8.md` para los límites y la validación pendiente en Android.
+
+## 0.5.9 — controles técnicos
+API `ndkengine/technical.hpp`: texto por segmentos, chips, pasos, historial, selector numérico, estrellas, cinco gráficas técnicas, diagramas, reglas y modelos de edición. Muestras estáticas en Datos. Consultar `docs/VALIDATION_0.5.9.md` para alcance y pendientes.
+
+## 0.6.0 — avance de cierre
+Interacción táctil de cinco muestras técnicas, solicitud de cuadro bajo demanda con AChoreographer y composición NEON sobre destino opaco. Ver `docs/VALIDATION_0.6.0.md` para límites y validación.

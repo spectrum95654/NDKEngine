@@ -23,7 +23,12 @@ void composite_layer(Surface s,Rect clip,ImageView im,int x,int y,unsigned opaci
  for(int j=q.y;j<q.y+q.h;++j){auto* dst=s.pixels+std::size_t(j)*s.stride+q.x;auto* src=im.pixels+std::size_t(std::int64_t(j)-y)*im.stride+std::size_t(std::int64_t(q.x)-x);int i=0;
   if(k==0&&opacity>=255){
 #if defined(__aarch64__) && defined(__ARM_NEON)
-   for(;i+4<=q.w;i+=4){auto v=vld1q_u32(src+i);auto al=vshrq_n_u32(v,24);if(vminvq_u32(al)==255){vst1q_u32(dst+i,v);continue;}if(vmaxvq_u32(al)==0)continue;for(int n=0;n<4;++n)dst[i+n]=source_over(dst[i+n],src[i+n]);}
+   for(;i+4<=q.w;i+=4){auto v=vld1q_u32(src+i);auto al=vshrq_n_u32(v,24);if(vminvq_u32(al)==255){vst1q_u32(dst+i,v);continue;}if(vmaxvq_u32(al)==0)continue;
+    auto d=vld1q_u32(dst+i);
+    if(vminvq_u32(vshrq_n_u32(d,24))==255){
+      auto inv=vsubq_u32(vdupq_n_u32(255),al);auto out=vdupq_n_u32(0xff000000u);
+      for(int shift=0;shift<24;shift+=8){auto sh=vdupq_n_s32(-shift);auto mask=vdupq_n_u32(255);auto a=vandq_u32(vshlq_u32(v,sh),mask);auto b=vandq_u32(vshlq_u32(d,sh),mask);auto x=vaddq_u32(vaddq_u32(vmulq_u32(a,al),vmulq_u32(b,inv)),vdupq_n_u32(128));auto q=vshrq_n_u32(vaddq_u32(x,vshrq_n_u32(x,8)),8);out=vorrq_u32(out,vshlq_u32(q,vdupq_n_s32(shift)));}vst1q_u32(dst+i,out);continue;
+    }for(int n=0;n<4;++n)dst[i+n]=source_over(dst[i+n],src[i+n]);}
 #endif
    for(;i<q.w;++i)dst[i]=source_over(dst[i],src[i]);continue;
   }
