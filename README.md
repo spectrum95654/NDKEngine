@@ -1,5 +1,5 @@
-# NDKEngine v0.1.0-dev1
-**Abel Elias Ledo Amachi** — primer prototipo independiente del motor gráfico para Android.
+# NDKEngine v0.4.0-dev1
+**Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0.
 
 ## Objetivo
 Motor 2D C++17, ARM64, enlace estático modular, sin WebView, frameworks de UI, servicios, permisos de red ni root. El núcleo se enlaza en la biblioteca compartida de la aplicación, como requiere NativeActivity. No contiene código Java/Kotlin propio. Usa el framebuffer de ANativeWindow (no el framebuffer físico ni acceso privilegiado).
@@ -66,3 +66,7 @@ La capa de gráficos, iconos y controles se amplía con los modelos portátiles 
 ## 0.3.0-dev1 — consolidación experimental
 
 Nueva capa de métricas, distribución adaptable sin zoom global, texto Unicode suavizado mediante el adaptador estático opcional `NDKEngineAndroid` (JNI hacia el rasterizador público de Android, sin DEX propio), controles táctiles revisados, diagnóstico y firma opcional. Ver [estado real y pruebas pendientes](docs/VALIDATION_0.3.0.md). La versión todavía requiere validación NDK/ARM64 y de dispositivo antes de considerarse estable.
+
+## 0.4.0-dev1 — controles avanzados
+
+Selector HSV/RGB/HEX (API), editor táctil de curva, lista virtual con scroll continuo y menú emergente anclado. Reutiliza modelos originales sin modificaciones. Ver [auditoría y pendientes](docs/VALIDATION_0.4.0.md).

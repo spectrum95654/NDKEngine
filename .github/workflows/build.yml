@@ -50,7 +50,7 @@ jobs:
           python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 studio/build/outputs/apk/release/studio-release-unsigned.apk
           mkdir -p dist
-          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.3.0-dev1-arm64-unsigned.apk
+          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.4.0-dev1-arm64-unsigned.apk
           archive=$(find studio/.cxx -name libNDKEngine.a -print -quit)
           test -n "$archive"
           cp "$archive" dist/libNDKEngine.a
@@ -80,7 +80,7 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$key"
           mkdir -p signed-dist
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          apk=signed-dist/NDKEngineStudio-v0.3.0-dev1-arm64.apk
+          apk=signed-dist/NDKEngineStudio-v0.4.0-dev1-arm64.apk
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$apk" studio/build/outputs/apk/release/studio-release-unsigned.apk
           python3 tools/verify_apk.py "$apk"
           "$tools/zipalign" -c -P 16 4 "$apk"

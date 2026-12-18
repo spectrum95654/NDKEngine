@@ -35,7 +35,7 @@ jobs:
             -DNDKE_BUILD_STUDIO=OFF -DNDKE_BUILD_BENCHMARK=ON -DNDKE_BUILD_DEVICE_TESTS=ON
           cmake --build build-bench-arm64 --parallel
           mkdir -p dist
-          cp build-bench-arm64/ndke_benchmark build-bench-arm64/ndke_device_tests build-bench-arm64/ndke_device_graphics_tests build-bench-arm64/ndke_device_display_tests build-bench-arm64/ndke_ui_benchmark dist/
+          cp build-bench-arm64/ndke_benchmark build-bench-arm64/ndke_device_tests build-bench-arm64/ndke_device_graphics_tests build-bench-arm64/ndke_device_display_tests build-bench-arm64/ndke_device_advanced_tests build-bench-arm64/ndke_ui_benchmark dist/
       - uses: actions/upload-artifact@v6
         with:
           name: benchmark-android-arm64
