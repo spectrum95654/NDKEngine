@@ -15,5 +15,6 @@ int main(){
  auto reject=[&](auto f){bool rejected=false;try{f();}catch(const std::exception&){rejected=true;}assert(rejected);};reject([&]{p.select(root/"Download"/"x.txt");});reject([&]{p.scan(base/"outside");});reject([&]{p.scan(root/"link");});reject([&]{p.scan(root/"Android"/"data");});reject([&]{p.mkdir("../bad");});reject([&]{p.mkdir("a/b");});reject([&]{p.mkdir("sub");});
  assert(p.mkdir("new folder")==root/"Download"/"new folder");p.folders=true;p.scan(p.current);assert(p.entries.size()==2);assert(p.select(p.current)==p.current);reject([&]{p.select(root/"Download"/"b.zip");});
  p.scan(root/"Android");assert(p.entries.empty());p.open(root,base/"outside",true);assert(p.current==root);p.scan(root);assert(p.entries.size()==2);
+ p.open(root,root/"Download",false);p.extension.clear();std::ofstream(root/"Download"/".hidden")<<"secret";p.scan(p.current);assert(std::none_of(p.entries.begin(),p.entries.end(),[](const auto& e){return e.name==".hidden";}));p.show_hidden=true;p.scan(p.current);assert(std::any_of(p.entries.begin(),p.entries.end(),[](const auto& e){return e.name==".hidden";}));p.search="A.ZIP";p.scan(p.current);assert(p.entries.size()==1&&p.entries[0].name=="a.ZIP");p.search.clear();p.scan(root);
  std::atomic_bool stop{true};p.scan(root/"Download",&stop);assert(p.current==root);std::cout<<"file picker tests passed\n";
 }

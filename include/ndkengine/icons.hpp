@@ -2,7 +2,7 @@
 #include "graphics.hpp"
 #include "models/detail/GDIIconCache.hpp"
 namespace ndke {
-enum class Glyph { System, Memory, Graphics, Report, Refresh, Save, Search, Filter, Copy, Paste, Add, Remove, Delete, Edit, Folder, FolderOpen, File, FileAdd, Wifi, Bluetooth, Ethernet, Usb, Drive, Mouse, BarChart, HistoryChart, CurveEditor, Activity, Temperature, Warning, Error, Success, Pause, Lock, Unlock, Terminal, Tree, Count, Monitor=System, Ram=Memory };
+enum class Glyph { System, Memory, Graphics, Report, Refresh, Save, Search, Filter, Copy, Paste, Add, Remove, Delete, Edit, Folder, FolderOpen, File, FileAdd, Wifi, Bluetooth, Ethernet, Usb, Drive, Mouse, BarChart, HistoryChart, CurveEditor, Activity, Temperature, Warning, Error, Success, Pause, Lock, Unlock, Terminal, Tree, Archive, Package, CodeFile, ImageFile, VideoFile, AudioFile, TableFile, PdfFile, FolderAdd, Home, Sort, ChevronRight, Count, Monitor=System, Ram=Memory };
 enum class ListGlyph { Refresh, Sun, Moon, Close, FolderMinus, Drive, Eye, EyeOff, Down, Up, Check, Square, Circle, CircleCheck, Partial, Stop, Info, Count };
 using IconFamily=gdi_engine::detail::IconFamily;
 using IconKey=gdi_engine::detail::IconKey;

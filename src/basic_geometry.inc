@@ -45,6 +45,18 @@ void geometry(GlyphCanvas& c,Glyph glyph) {
     case Glyph::Unlock: technical_geometry::lock(c,false); break;
     case Glyph::Terminal: technical_geometry::terminal(c); break;
     case Glyph::Tree: c.path({{4,3},{4,19},{9,19}});c.line(4,10,9,10);c.rounded(9,7,21,12,2);c.rounded(9,16,21,21,2); break;
+    case Glyph::Archive: file_outline(c); for(int y:{5,9,13,17})c.line(11,y,13,y);break;
+    case Glyph::Package: c.path({{3,7},{12,2},{21,7},{21,17},{12,22},{3,17},{3,7},{12,12},{21,7}});c.line(12,12,12,22);c.line(7,5,16,10);break;
+    case Glyph::CodeFile: file_outline(c);c.path({{10,10},{7,13},{10,16}});c.path({{15,10},{18,13},{15,16}});break;
+    case Glyph::ImageFile: file_outline(c);c.circle(9,10,1);c.path({{7,18},{11,13},{14,16},{16,13},{19,18}});break;
+    case Glyph::VideoFile: file_outline(c);c.path({{9,10},{16,14},{9,18},{9,10}});break;
+    case Glyph::AudioFile: file_outline(c);c.path({{11,17},{11,10},{16,9},{16,15}});c.filled_circle(9,17,2);c.filled_circle(14,15,2);break;
+    case Glyph::TableFile: file_outline(c);c.path({{7,10},{18,10},{18,19},{7,19},{7,10}});c.line(7,14,18,14);c.line(12,10,12,19);break;
+    case Glyph::PdfFile: file_outline(c);c.path({{8,17},{11,9},{14,17},{8,17},{17,14}});break;
+    case Glyph::FolderAdd: geometry(c,Glyph::Folder);c.line(12,11,12,17);c.line(9,14,15,14);break;
+    case Glyph::Home: c.path({{3,11},{12,3},{21,11}});c.path({{5,10},{5,21},{10,21},{10,15},{14,15},{14,21},{19,21},{19,10}});break;
+    case Glyph::Sort: c.path({{3,8},{7,4},{11,8}});c.line(7,4,7,20);c.path({{13,16},{17,20},{21,16}});c.line(17,4,17,20);break;
+    case Glyph::ChevronRight: c.path({{9,5},{16,12},{9,19}});break;
     default:break;
     }
 }
