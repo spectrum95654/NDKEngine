@@ -52,7 +52,7 @@ jobs:
           python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk "$ANDROID_HOME/build-tools/35.0.0"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 studio/build/outputs/apk/release/studio-release-unsigned.apk
           mkdir -p dist
-          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.5.3-dev2-arm64-unsigned.apk
+          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.5.4-arm64-unsigned.apk
           archive=$(find studio/.cxx -name libNDKEngine.a -print -quit)
           test -n "$archive"
           cp "$archive" dist/libNDKEngine.a
@@ -61,9 +61,9 @@ jobs:
           cp "$adapter" dist/libNDKEngineAndroid.a
           cp -r include dist/
           mkdir -p dist/integration
-          cp src/android_entry.cpp docs/VALIDATION_0.5.1.md docs/VALIDATION_0.5.2.md docs/VALIDATION_0.5.3.md dist/integration/
+          cp src/android_entry.cpp docs/VALIDATION_0.5.1.md docs/VALIDATION_0.5.2.md docs/VALIDATION_0.5.3.md docs/VALIDATION_0.5.4.md dist/integration/
           wc -c dist/*.apk dist/*.a | tee dist/size-report.txt
-          unzip -l dist/NDKEngineStudio-v0.5.3-dev2-arm64-unsigned.apk >> dist/size-report.txt
+          unzip -l dist/NDKEngineStudio-v0.5.4-arm64-unsigned.apk >> dist/size-report.txt
       - uses: actions/upload-artifact@v6
         with:
           name: NDKEngineStudio-arm64-release
@@ -86,7 +86,7 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$key"
           mkdir -p signed-dist
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          apk=signed-dist/NDKEngineStudio-v0.5.3-dev2-arm64.apk
+          apk=signed-dist/NDKEngineStudio-v0.5.4-arm64.apk
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$apk" studio/build/outputs/apk/release/studio-release-unsigned.apk
           python3 tools/verify_apk.py "$apk" "$tools"
           "$tools/zipalign" -c -P 16 4 "$apk"

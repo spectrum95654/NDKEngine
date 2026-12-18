@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <iostream>
 #include <limits>
+#include <cstdio>
 using namespace ndke;
 static Pixel reference(Pixel paper,Pixel ink,unsigned w){w=std::min(w,16u);Pixel p=0;for(unsigned s=0;s<32;s+=8)p|=((((paper>>s)&255)*(16-w)+((ink>>s)&255)*w+8)/16)<<s;return p;}
 struct MockText final:TextService {int called=0,px=0;bool draw(Graphics& g,Rect r,std::string_view text,int size,bool,Pixel ink)noexcept override{++called;px=size;assert(text==u8"Perú");g.basic().fill({r.x,r.y,1,1},ink);return true;}void clear()noexcept override{}};
@@ -33,5 +34,22 @@ int main(){
  MockText font;UI localized(g,icons,dark_theme(),2,&font,1.25f);localized.label({4,5,60,30},u8"Perú",14);assert(font.called==1&&font.px==35);localized.label({-100,0,10,30},u8"Perú");assert(font.called==1);padding();
  // Expanded damage rect: redraw a translated sub-surface without touching neighbors.
  g.basic().clear(black);Graphics crop({data.data()+1+10*S+8,30,20,S});crop.basic().clear(white);for(int y=0;y<H;++y)for(int x=0;x<W;++x)assert(data[1+y*S+x]==(x>=8&&x<38&&y>=10&&y<30?white:black));padding();
+ // Partial redraw with dependent slider label and progress, including a
+ // driver-expanded rectangle and both themes. Compare every pixel and padding.
+ for(auto theme:{light_theme(),dark_theme()}){
+  constexpr int PW=360,PH=646,PS=368;
+  std::vector<Pixel> full(PS*PH,guard),incremental(PS*PH,guard);IconWorkspace cache;
+  auto scene=[&](Surface surface,int dx,int dy,int value,int low){
+   Graphics paint(surface);UI view(paint,cache,theme,1);auto r=[&](int x,int y,int w,int h){return Rect{x-dx,y-dy,w,h};};
+   paint.basic().clear(theme.background);view.button(r(12,150,164,48),"Boton");view.panel(r(12,318,336,124));
+   char val[16];std::snprintf(val,sizeof(val),"Valor %d",value);view.label(r(24,324,312,26),val);view.slider(r(24,350,312,44),value,0,100,{false,true});view.range(r(24,394,312,48),low,72);
+   view.panel(r(12,452,336,90));ProgressModel p{};p.value=value;p.options.thickness=10;view.progress(r(24,488,312,38),p);view.button(r(12,552,164,48),"Dialogo");
+  };
+  scene({incremental.data(),PW,PH,PS},0,0,52,20);
+  scene({full.data(),PW,PH,PS},0,0,88,20);
+  scene({incremental.data()+310*PS+8,344,240,PS},8,310,88,20);assert(full==incremental);
+  scene({full.data(),PW,PH,PS},0,0,88,50);
+  scene({incremental.data()+318*PS+12,336,124,PS},12,318,88,50);assert(full==incremental);
+ }
  std::cout<<"PASS: RGBA coverage, clipping, AA, icon families, cache and control painting\n";
 }

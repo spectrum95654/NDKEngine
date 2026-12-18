@@ -4,7 +4,17 @@
 #include <cmath>
 #include <limits>
 namespace ndke {
-namespace { using I=std::int64_t; int clamp(I n,int hi){return int(std::clamp<I>(n,0,hi));} constexpr double pi=3.14159265358979323846; }
+namespace { using I=std::int64_t; int clamp(I n,int hi){return int(std::clamp<I>(n,0,hi));} constexpr double pi=3.14159265358979323846;
+// Bounds of the 4x4 sample grid, conservatively expanded to include
+// every sample. Only pixels crossing a radial edge need supersampling.
+struct RadialBounds {double near2,far2;};
+RadialBounds radial_bounds(int x,int y,double cx,double cy) noexcept {
+ double l=x+.125-cx,r=x+.875-cx,t=y+.125-cy,b=y+.875-cy;
+ double nx=l>0?l:r<0?-r:0,ny=t>0?t:b<0?-b:0;
+ double fx=std::max(std::abs(l),std::abs(r)),fy=std::max(std::abs(t),std::abs(b));
+ return {nx*nx+ny*ny,fx*fx+fy*fy};
+}
+}
 void Graphics::pixel(int x,int y,Pixel ink,unsigned coverage) noexcept {
     if(s_.valid()&&x>=0&&y>=0&&x<s_.width&&y<s_.height&&coverage){auto& d=s_.pixels[std::size_t(y)*s_.stride+x];d=blend(d,ink,coverage);}
 }
@@ -49,7 +59,12 @@ void Graphics::circle(double x,double y,double radius,Pixel ink) noexcept {
     int l=int(std::clamp(std::floor(x-radius),0.,double(s_.width))),r=int(std::clamp(std::ceil(x+radius),0.,double(s_.width)));
     int t=int(std::clamp(std::floor(y-radius),0.,double(s_.height))),b=int(std::clamp(std::ceil(y+radius),0.,double(s_.height)));
     const double r2=radius*radius;
-    for(int yy=t;yy<b;++yy)for(int xx=l;xx<r;++xx){unsigned w=0;for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){double dx=xx+(sx+.5)/4-x,dy=yy+(sy+.5)/4-y;w+=dx*dx+dy*dy<=r2;}pixel(xx,yy,ink,w);}
+    for(int yy=t;yy<b;++yy)for(int xx=l;xx<r;++xx){
+        auto bounds=radial_bounds(xx,yy,x,y);
+        if(bounds.near2>r2)continue;
+        if(bounds.far2<=r2){s_.pixels[std::size_t(yy)*s_.stride+xx]=ink;continue;}
+        unsigned w=0;for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){double dx=xx+(sx+.5)/4-x,dy=yy+(sy+.5)/4-y;w+=dx*dx+dy*dy<=r2;}pixel(xx,yy,ink,w);
+    }
 }
 void Graphics::arc(double x,double y,double radius,double start,double sweep,double width,Pixel ink) noexcept {
     if(!s_.valid()||!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(radius)||!std::isfinite(start)||!std::isfinite(sweep)||!std::isfinite(width)||radius<=0||width<=0||sweep==0)return;
@@ -58,6 +73,12 @@ void Graphics::arc(double x,double y,double radius,double start,double sweep,dou
     double outer=radius+width/2,inner=std::max(0.,radius-width/2);
     int l=int(std::clamp(std::floor(x-outer),0.,double(s_.width))),r=int(std::clamp(std::ceil(x+outer),0.,double(s_.width)));
     int t=int(std::clamp(std::floor(y-outer),0.,double(s_.height))),b=int(std::clamp(std::ceil(y+outer),0.,double(s_.height)));
-    for(int yy=t;yy<b;++yy)for(int xx=l;xx<r;++xx){unsigned w=0;for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){double dx=xx+(sx+.5)/4-x,dy=yy+(sy+.5)/4-y,d2=dx*dx+dy*dy;if(d2<inner*inner||d2>outer*outer)continue;if(sweep>=360){++w;continue;}double a=std::atan2(dy,dx)*180/pi-start;if(a<0)a+=360;if(a<0)a+=360;w+=a<=sweep;}pixel(xx,yy,ink,w);}
+    const double i2=inner*inner,o2=outer*outer;
+    for(int yy=t;yy<b;++yy)for(int xx=l;xx<r;++xx){
+        auto bounds=radial_bounds(xx,yy,x,y);
+        if(bounds.near2>o2||bounds.far2<i2)continue;
+        if(sweep>=360&&bounds.near2>=i2&&bounds.far2<=o2){s_.pixels[std::size_t(yy)*s_.stride+xx]=ink;continue;}
+        unsigned w=0;for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){double dx=xx+(sx+.5)/4-x,dy=yy+(sy+.5)/4-y,d2=dx*dx+dy*dy;if(d2<i2||d2>o2)continue;if(sweep>=360){++w;continue;}double a=std::atan2(dy,dx)*180/pi-start;if(a<0)a+=360;if(a<0)a+=360;w+=a<=sweep;}pixel(xx,yy,ink,w);
+    }
 }
 }

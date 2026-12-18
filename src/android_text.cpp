@@ -21,7 +21,7 @@ AndroidText::AndroidText(JavaVM* v) noexcept : vm_(v) {
     }
 }
 AndroidText::~AndroidText(){clear();if(attached_)vm_->DetachCurrentThread();}
-void AndroidText::clear()noexcept{std::vector<Entry>().swap(entries_);bytes_=0;}
+void AndroidText::clear()noexcept{std::vector<Entry>().swap(entries_);bytes_=0;hits_=misses_=0;}
 float AndroidText::font_scale(jobject a)noexcept{
  Frame f(env_);if(!f.ok||!a)return 1;auto e=env_;auto c=e->GetObjectClass(a);auto m=e->GetMethodID(c,"getResources","()Landroid/content/res/Resources;");if(!m)return 1;auto r=e->CallObjectMethod(a,m);if(!r||e->ExceptionCheck())return 1;
  c=e->GetObjectClass(r);m=e->GetMethodID(c,"getConfiguration","()Landroid/content/res/Configuration;");if(!m)return 1;auto cfg=e->CallObjectMethod(r,m);if(!cfg||e->ExceptionCheck())return 1;
@@ -50,8 +50,8 @@ bool AndroidText::raster(Entry& a){
 }
 bool AndroidText::draw(Graphics& g,Rect r,std::string_view s,int px,bool center,Pixel ink)noexcept{
  if(!env_||s.empty()||r.w<1||r.h<1||px<1||px>256||r.w>4096||r.h>512||s.size()>2048||std::size_t(r.w)*r.h>budget)return false;
- try{for(auto& a:entries_)if(a.text==s&&a.px==px&&a.w==r.w&&a.h==r.h&&a.center==center){g.mask(r.x+a.offset,r.y,a.ink_width,r.h,a.mask.data(),a.ink_width,ink);return true;}
- Entry a{std::string(s),px,r.w,r.h,center,0,0,{}};if(!raster(a))return false;
+ try{for(auto& a:entries_)if(a.text==s&&a.px==px&&a.w==r.w&&a.h==r.h&&a.center==center){++hits_;g.mask(r.x+a.offset,r.y,a.ink_width,r.h,a.mask.data(),a.ink_width,ink);return true;}
+ ++misses_;Entry a{std::string(s),px,r.w,r.h,center,0,0,{}};if(!raster(a))return false;
  auto cost=a.mask.size()+a.text.size()+sizeof(Entry);while(!entries_.empty()&&(bytes_+cost>budget||entries_.size()>=96)){auto& b=entries_.front();bytes_-=b.mask.size()+b.text.size()+sizeof(Entry);entries_.erase(entries_.begin());}
  g.mask(r.x+a.offset,r.y,a.ink_width,r.h,a.mask.data(),a.ink_width,ink);if(cost<=budget){entries_.push_back(std::move(a));bytes_+=cost;}return true;
  }catch(...){return false;}

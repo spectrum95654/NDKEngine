@@ -1,4 +1,5 @@
 #include "ndkengine/ui.hpp"
+#include "ndkengine/frame_metrics.hpp"
 #include "ndkengine/advanced.hpp"
 #include "ndkengine/android_text.hpp"
 #include "ndkengine/android_platform.hpp"
@@ -33,7 +34,7 @@ struct Studio {
  std::uint64_t edit_poll=0,edit_next=0;int edit_visible=0,edit_hit=0;TextEditModel picker_edit{};
  DamageRegion damage; AndroidPlatform* platform{}; TaskManager* tasks{}; std::uint64_t pending_edit=0,pending_service=0;int edit_index=-1,service_op=0;std::array<TextEditModel,6> edits{TextEditModel(EditKind::Text),TextEditModel(EditKind::Multiline),TextEditModel(EditKind::Search),TextEditModel(EditKind::Password,256),TextEditModel(EditKind::Numeric,32),TextEditModel(EditKind::ReadOnly)}; DataTable table; ExpandableList sections; LogModel logs{}; Notice notice; NavigationManager navigation; std::string service_status="Selecciona una operación"; bool sorting=false; bool working=false; gdi_engine::TemperatureSeries history;
  android_app* app{};AndroidText* font{};IconWorkspace icons{};bool dirty=true,dark=true,ready=false,paused=false,focused=false,on=true,check=true,radio=false,dropdown=false,dialog=false,animate=false,dragged=false;
- int page=0,number=0,value=52,content=646,palette_columns=5,keyboard_focus=0,initial_value=52,initial_low=20,initial_high=72,range_low=20,range_high=72,range_handle=0,first=0,selected=0,choice=0,color=0,family=0,pressed=0,pointer=-1,lastY=0,downY=0,downX=0,ox=0,oy=0,count=0,scroll=0,viewport=640,layout_width=360,clipX=0,clipY=0,buffer_width=0;float scale=1,font_scale=1;VirtualList list{}; ColorEditor color_editor{},initial_color{}; CurveEditor curve_editor{},initial_curve{}; PopupMenu popup{}; int thumb_offset=0; char row_text[64]{}; std::array<Hit,64> hits{};std::uint64_t input_us=0,last_latency_us=0,frames=0,total_us=0,last_us=0;double idle_cpu=-1;std::uint64_t idle_ms=0;long rss_kb=-1,pss_kb=-1;
+ int page=0,number=0,value=52,content=646,palette_columns=5,keyboard_focus=0,initial_value=52,initial_low=20,initial_high=72,range_low=20,range_high=72,range_handle=0,first=0,selected=0,choice=0,color=0,family=0,pressed=0,pointer=-1,lastY=0,downY=0,downX=0,ox=0,oy=0,count=0,scroll=0,viewport=640,layout_width=360,clipX=0,clipY=0,buffer_width=0;float scale=1,font_scale=1;VirtualList list{}; ColorEditor color_editor{},initial_color{}; CurveEditor curve_editor{},initial_curve{}; PopupMenu popup{}; int thumb_offset=0; char row_text[64]{}; std::array<Hit,64> hits{};std::uint64_t input_us=0,last_latency_us=0,frames=0,total_us=0,last_us=0;double idle_cpu=-1;std::uint64_t idle_ms=0;long rss_kb=-1,pss_kb=-1,private_kb=-1;FrameMetrics metrics;
  int dp(int n)const{return int(std::lround(n*scale));}
  int max_scroll()const{return std::max(0,dp(content)-std::min(viewport,edit_visible>0?edit_visible:viewport));}
  Rect rect(int x,int y,int w,int h)const{AdaptiveLayout layout{{scale,font_scale},layout_width,viewport,scroll};auto q=[&](int a){return layout.x(a);};return {ox+q(x),oy+dp(y)-scroll,q(x+w)-q(x),dp(y+h)-dp(y)};}
@@ -44,7 +45,9 @@ struct Studio {
  void hit(Rect r,int id){if(count<int(hits.size()))hits[count++]={{r.x+clipX,r.y+clipY,r.w,r.h},id};}
  int at(int x,int y)const{for(int i=count-1;i>=0;--i)if(hits[i].r.contains(x,y))return hits[i].id;return 0;}
 };
-void memory(Studio& s){std::ifstream f("/proc/self/smaps_rollup");std::string line;while(std::getline(f,line)){long v;if(std::sscanf(line.c_str(),"Rss: %ld kB",&v)==1)s.rss_kb=v;if(std::sscanf(line.c_str(),"Pss: %ld kB",&v)==1)s.pss_kb=v;}}
+void memory(Studio& s){s.rss_kb=s.pss_kb=s.private_kb=-1;std::ifstream f("/proc/self/smaps_rollup");std::string line;long clean=-1,dirty=-1;while(std::getline(f,line)){long v;if(std::sscanf(line.c_str(),"Rss: %ld kB",&v)==1)s.rss_kb=v;if(std::sscanf(line.c_str(),"Pss: %ld kB",&v)==1)s.pss_kb=v;if(std::sscanf(line.c_str(),"Private_Clean: %ld kB",&v)==1)clean=v;if(std::sscanf(line.c_str(),"Private_Dirty: %ld kB",&v)==1)dirty=v;}if(clean>=0&&dirty>=0)s.private_kb=clean+dirty;}
+using FrameClock=std::chrono::steady_clock;
+std::uint64_t elapsed_us(FrameClock::time_point a,FrameClock::time_point b){return std::chrono::duration_cast<std::chrono::microseconds>(b-a).count();}
 std::uint64_t nowms(){return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 void draw(Studio& s){
  if(!s.ready||s.paused||!s.app->window)return;
@@ -52,7 +55,8 @@ void draw(Studio& s){
  ARect damage{0,0,0,0};bool stable=s.buffer_width==ANativeWindow_getWidth(s.app->window)&&s.viewport==ANativeWindow_getHeight(s.app->window);bool partial=!s.picker_active&&!s.dirty&&stable&&!s.dropdown&&!s.dialog&&!s.notice.visible(nowms());
  if(partial){if(s.animate&&s.page==3)s.damage.add(s.rect(0,472+(s.content-H),360,60),{0,0,s.buffer_width,s.viewport});auto r=s.damage.rect;partial=!s.damage.empty();if(partial)damage={r.x,r.y,r.x+r.w,r.y+r.h};}
  ANativeWindow_Buffer b{};
- if(ANativeWindow_lock(s.app->window,&b,partial?&damage:nullptr)!=0){s.dirty=false;return;}
+ if(ANativeWindow_lock(s.app->window,&b,partial?&damage:nullptr)!=0){s.dirty=false;s.damage.clear();s.buffer_width=0;s.input_us=0;return;}
+ auto acquired=FrameClock::now();
  s.clipX=partial?std::clamp(damage.left,0,b.width):0;s.clipY=partial?std::clamp(damage.top,0,b.height):0;
  int right=partial?std::clamp(damage.right,s.clipX,b.width):b.width,bottom=partial?std::clamp(damage.bottom,s.clipY,b.height):b.height;
  Surface surf{b.bits&&right>s.clipX&&bottom>s.clipY?static_cast<Pixel*>(b.bits)+std::size_t(s.clipY)*b.stride+s.clipX:nullptr,right-s.clipX,bottom-s.clipY,b.stride};
@@ -61,12 +65,12 @@ void draw(Studio& s){
   s.scale=dp;s.viewport=b.height;s.buffer_width=b.width;s.layout_width=std::min(b.width,s.dp(720));s.ox=(b.width-s.layout_width)/2;s.oy=0;AdaptiveLayout layout{{s.scale,s.font_scale},s.layout_width,s.viewport,s.scroll};
   s.palette_columns=layout.columns(s.layout_width-2*s.dp(12),48,0,10);if(s.palette_columns<1)s.palette_columns=1;
   int palette_h=((20+s.palette_columns-1)/s.palette_columns)*48;
-  s.content=(s.page==6?750:s.page==7?970:H)+(s.page==3?palette_h-96:0);s.scroll=std::clamp(s.scroll,0,s.max_scroll());
+  s.content=(s.page==4?852:s.page==6?750:s.page==7?970:H)+(s.page==3?palette_h-96:0);s.scroll=std::clamp(s.scroll,0,s.max_scroll());
   Graphics g(surf);auto t=s.dark?ndke::dark_theme():ndke::light_theme();UI ui(g,s.icons,t,s.scale,s.font,s.font_scale);g.basic().clear(t.background);s.count=0;
   auto R=[&](int x,int y,int w,int h){auto q=s.rect(x,y,w,h);q.x-=s.clipX;q.y-=s.clipY;return q;};
   auto text=[&](int x,int y,int w,int h,std::string_view str,int sz=14){ui.label(R(x,y,w,h),str,sz);};
   auto btn=[&](int id,int x,int y,int w,int h,std::string_view str,bool selected=false,Glyph glyph=Glyph::Count){auto q=R(x,y,w,h);ui.button(q,str,{selected,s.pressed==id,false,s.keyboard_focus==id},glyph);s.hit(q,id);};
-  text(12,10,270,28,"NDKEngine Studio",18);text(12,39,270,20,"0.5.3-dev2 · ARM64 NEON",12);{auto q=R(12,10,336,48);q.x+=q.w-std::min(q.w,s.dp(52));q.w=std::min(q.w,s.dp(52));ui.button(q,s.dark?"Día":"Noche",{false,s.pressed==1,false,s.keyboard_focus==1});s.hit(q,1);}
+  text(12,10,270,28,"NDKEngine Studio",18);text(12,39,270,20,"0.5.4 · ARM64 NEON",12);{auto q=R(12,10,336,48);q.x+=q.w-std::min(q.w,s.dp(52));q.w=std::min(q.w,s.dp(52));ui.button(q,s.dark?"Día":"Noche",{false,s.pressed==1,false,s.keyboard_focus==1});s.hit(q,1);}
   ui.tabs(R(12,68,336,48),tabs,8,s.page);for(int i=0;i<8;++i){int a=12+336*i/8,z=12+336*(i+1)/8;s.hit(R(a,68,z-a,48),10+i);}
   if(s.picker_active){
    s.count=0;s.scroll=0;g.basic().clear(t.background);
@@ -99,7 +103,16 @@ void draw(Studio& s){
    if(s.idle_cpu>=0)std::snprintf(info,sizeof(info),"CPU en última espera: %.2f %% (%llu ms)",s.idle_cpu,(unsigned long long)s.idle_ms);else std::snprintf(info,sizeof(info),"CPU: espera y vuelve a medir");text(12,260,336,30,info,12);
    std::snprintf(info,sizeof(info),"Caché: %zu B texto · %zu B iconos",s.font?s.font->bytes():0,s.icons.bytes());text(12,294,336,30,info,12);btn(80,12,334,336,48,"Actualizar medición");
    text(12,396,336,28,"Campo numérico (0–100)");std::snprintf(info,sizeof(info),"%d",s.number);ui.field(R(84,434,192,48),info);btn(81,12,434,64,48,"−");btn(82,284,434,64,48,"+");
-   std::snprintf(info,sizeof(info),"Evento→post: %.2f ms (no latencia de pantalla)",s.last_latency_us/1000.);text(12,472,336,26,info,12);text(12,500,336,26,"Sin renderizado continuo en reposo",12);text(12,534,336,26,"Texto de prueba: Perú, acción, ñ, áéíóú",12);
+   std::snprintf(info,sizeof(info),"Evento→post: %.2f ms (no latencia de pantalla)",s.last_latency_us/1000.);text(12,490,336,26,info,12);text(12,518,336,26,"Sin renderizado continuo en reposo",12);
+   auto last=s.metrics.last();auto summary=s.metrics.summary();
+   if(s.private_kb>=0)std::snprintf(info,sizeof(info),"Privada (clean + dirty): %.1f MiB",s.private_kb/1024.);else std::snprintf(info,sizeof(info),"Privada: no disponible");text(12,548,336,26,info,12);
+   std::snprintf(info,sizeof(info),"Último: lock %.2f · dibujo %.2f ms",last.acquire_us/1000.,last.draw_us/1000.);text(12,576,336,26,info,12);
+   std::snprintf(info,sizeof(info),"Post %.2f ms · región %.1f %%",last.post_us/1000.,last.damage_percent);text(12,604,336,26,info,12);
+   std::snprintf(info,sizeof(info),"Ventana: %zu cuadros · P95 %.2f ms",s.metrics.size(),summary.p95_us/1000.);text(12,632,336,26,info,12);
+   std::snprintf(info,sizeof(info),"Mín %.2f · máx %.2f · media %.2f ms",summary.min_us/1000.,summary.max_us/1000.,summary.mean_us/1000.);text(12,660,336,26,info,12);
+   std::snprintf(info,sizeof(info),"Iconos: %llu aciertos · %llu fallos",(unsigned long long)s.icons.hits(),(unsigned long long)s.icons.misses());text(12,688,336,26,info,12);
+   std::snprintf(info,sizeof(info),"Texto: %llu aciertos · %llu fallos",(unsigned long long)(s.font?s.font->hits():0),(unsigned long long)(s.font?s.font->misses():0));text(12,716,336,26,info,12);
+   text(12,744,336,26,"Texto de prueba: Perú, acción, ñ, áéíóú",12);
   }else if(s.page==5){
    text(12,120,336,24,"Editor HSV y curva térmica");
    auto spectrum=R(12,152,336,132),hue=R(12,294,336,28);paint_color_editor(g,spectrum,hue,s.color_editor);s.hit(spectrum,90);s.hit(hue,91);
@@ -121,18 +134,29 @@ void draw(Studio& s){
    text(12,642,336,24,"Histórico · muestra estática");paint_history(g,t,R(12,670,336,104),s.history,12000,12000,100);
    text(12,782,336,24,"Log · eventos locales");VirtualList log;auto q=R(12,812,336,92);log.range(int(s.logs.size()),std::max(1,s.dp(28)),q.h);log.set(INT32_MAX);paint_virtual_list(g,s.icons,t,s.scale,s.font,s.font_scale,q,log,-1,[](void* ctx,int i) noexcept -> std::string_view{return static_cast<Studio*>(ctx)->logs.line(size_t(i));},&s);
   }
-  if(!s.picker_active)text(12,s.page>=6?s.content-22:616+(s.page==3?palette_h-96:0),336,22,"Abel Elias Ledo Amachi",12);
+  if(!s.picker_active)text(12,(s.page==4||s.page>=6)?s.content-22:616+(s.page==3?palette_h-96:0),336,22,"Abel Elias Ledo Amachi",12);
   if(s.notice.visible(nowms())){auto q=R(12,0,336,48);q.y=std::max(0,surf.height-s.dp(54));ui.notice(q,s.notice.text,s.notice.kind);}
   if(s.dialog){s.count=0;auto old=s.scroll;s.scroll=0;int center=std::max(0,int((b.height/s.scale-198)/2));g.basic().fill({0,0,b.width,b.height},t.background);ui.dialog(R(18,center,324,198),"Diálogo nativo","Modelos GDIEngine");btn(70,32,center+128,296,48,"Cerrar");s.scroll=old;}
 
  }
- if(ANativeWindow_unlockAndPost(s.app->window)!=0)__android_log_print(ANDROID_LOG_WARN,"NDKEngine","window post failed");
- s.clipX=s.clipY=0;s.dirty=false;s.damage.clear();s.last_us=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now()-started).count();s.total_us+=s.last_us;++s.frames;if(s.input_us){auto end=std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();s.last_latency_us=std::uint64_t(end)-s.input_us;s.input_us=0;}
+ auto painted=FrameClock::now();
+ int posted=ANativeWindow_unlockAndPost(s.app->window);auto finished=FrameClock::now();
+ s.clipX=s.clipY=0;s.dirty=false;s.damage.clear();
+ if(posted!=0||b.format!=WINDOW_FORMAT_RGBA_8888||!surf.valid()){s.buffer_width=0;s.input_us=0;__android_log_print(ANDROID_LOG_WARN,"NDKEngine","window frame failed");return;}
+ s.last_us=elapsed_us(started,finished);s.total_us+=s.last_us;++s.frames;
+ s.metrics.add({elapsed_us(started,acquired),elapsed_us(acquired,painted),elapsed_us(painted,finished),s.last_us,damage_percent(surf.width,surf.height,b.width,b.height)});
+ if(s.input_us){auto end=std::chrono::duration_cast<std::chrono::microseconds>(finished.time_since_epoch()).count();s.last_latency_us=std::uint64_t(end)-s.input_us;s.input_us=0;}
 }
 void reset(Studio& s){s.pointer=-1;s.pressed=0;s.dragged=false;}
-void command(android_app* app,int32_t cmd){auto& s=*static_cast<Studio*>(app->userData);switch(cmd){case APP_CMD_INIT_WINDOW:s.ready=app->window!=nullptr;if(s.ready){ANativeWindow_setBuffersGeometry(app->window,0,0,WINDOW_FORMAT_RGBA_8888);s.dirty=true;}break;case APP_CMD_TERM_WINDOW:s.ready=false;s.count=0;reset(s);s.icons.clear();if(s.font)s.font->clear();break;case APP_CMD_GAINED_FOCUS:s.focused=true;s.dirty=true;break;case APP_CMD_LOST_FOCUS:s.focused=false;reset(s);s.dirty=true;break;case APP_CMD_PAUSE:s.paused=true;reset(s);s.icons.clear();if(s.font)s.font->clear();s.save();__android_log_print(ANDROID_LOG_INFO,"NDKEngine","frames=%llu mean_draw_us=%llu",(unsigned long long)s.frames,(unsigned long long)(s.frames?s.total_us/s.frames:0));break;case APP_CMD_RESUME:s.paused=false;s.dirty=true;break;case APP_CMD_LOW_MEMORY:s.icons.clear();if(s.font)s.font->clear();break;case APP_CMD_WINDOW_REDRAW_NEEDED:s.dirty=true;if(s.ready&&!s.paused)draw(s);break;case APP_CMD_WINDOW_RESIZED:case APP_CMD_CONTENT_RECT_CHANGED:case APP_CMD_CONFIG_CHANGED:reset(s);if(s.font){s.font_scale=s.font->font_scale(app->activity->clazz);s.font->clear();}s.dirty=true;break;default:break;}}
+void command(android_app* app,int32_t cmd){auto& s=*static_cast<Studio*>(app->userData);switch(cmd){case APP_CMD_INIT_WINDOW:s.ready=app->window!=nullptr;if(s.ready){ANativeWindow_setBuffersGeometry(app->window,0,0,WINDOW_FORMAT_RGBA_8888);s.dirty=true;}break;case APP_CMD_TERM_WINDOW:s.ready=false;s.buffer_width=0;s.damage.clear();s.count=0;reset(s);s.icons.clear();if(s.font)s.font->clear();break;case APP_CMD_GAINED_FOCUS:s.focused=true;s.dirty=true;break;case APP_CMD_LOST_FOCUS:s.focused=false;reset(s);s.dirty=true;break;case APP_CMD_PAUSE:s.paused=true;reset(s);s.icons.clear();if(s.font)s.font->clear();s.save();__android_log_print(ANDROID_LOG_INFO,"NDKEngine","frames=%llu mean_draw_us=%llu",(unsigned long long)s.frames,(unsigned long long)(s.frames?s.total_us/s.frames:0));break;case APP_CMD_RESUME:s.paused=false;s.dirty=true;break;case APP_CMD_LOW_MEMORY:s.icons.clear();if(s.font)s.font->clear();break;case APP_CMD_WINDOW_REDRAW_NEEDED:s.dirty=true;if(s.ready&&!s.paused)draw(s);break;case APP_CMD_WINDOW_RESIZED:case APP_CMD_CONTENT_RECT_CHANGED:case APP_CMD_CONFIG_CHANGED:reset(s);if(s.font){s.font_scale=s.font->font_scale(app->activity->clazz);s.font->clear();}s.dirty=true;break;default:break;}}
 int value_at(Studio& s,int id,int x){auto r=s.hitrect(id);int rad=std::min({std::max(1,s.dp(touch_metrics.slider_thumb/2)),r.h/2,r.w/4});return slider_value_at(x-r.x-rad,0,100,r.w-2*rad);}
-void slider(Studio& s,int x){if(s.pressed==25){int v=value_at(s,25,x);if(s.range_handle==0)s.range_low=std::min(v,s.range_high);else s.range_high=std::max(v,s.range_low);}else s.value=value_at(s,24,x);s.dirty=true;}
+void slider(Studio& s,int x){int old_value=s.value,old_low=s.range_low,old_high=s.range_high;if(s.pressed==25){int v=value_at(s,25,x);if(s.range_handle==0)s.range_low=std::min(v,s.range_high);else s.range_high=std::max(v,s.range_low);}else s.value=value_at(s,24,x);
+ if(old_value==s.value&&old_low==s.range_low&&old_high==s.range_high)return;
+ if(s.page!=0||s.picker_active||s.dropdown||s.dialog||!s.buffer_width){s.dirty=true;return;}
+ // Include the panel background, label and dependent progress. A down/up
+ // still redraws fully (focus/pressed changes); moves use damage only.
+ s.damage.add(s.rect(12,318,336,s.pressed==25?124:224),{0,0,s.buffer_width,s.viewport});
+}
 void start_edit(Studio& s,int index,int hit,TextEditModel& m){if(!s.platform||s.pending_edit)return;auto r=s.hitrect(hit);if(r.w<=0||r.h<=0)return;s.edit_index=index;s.edit_hit=hit;s.edit_next=nowms()+150;s.edit_visible=0;s.pending_edit=s.platform->edit_inline(r,utf8(m.text()),int(m.kind())|(int(m.limit())<<8)|(s.dark?0x40000000:0),std::max(1,int(std::lround(14*s.scale*s.font_scale))),s.dp(8),s.dp(6),std::max(1,s.dp(2)));if(!s.pending_edit){s.edit_index=-1;s.notice.show("Servicio de texto no disponible",nowms());}}
 void picker_close(Studio& s){if(s.picker_job)*s.picker_job=true;++s.picker_generation;s.picker_active=false;s.picker_loading=false;s.picker_selected=-1;s.picker.entries.clear();s.picker_menu=PickerMenu::None;s.scroll=0;s.dirty=true;}
 void picker_scan(Studio& s,const fs::path& target,bool initial=false){if(!s.tasks)return;if(s.picker_job)*s.picker_job=true;auto generation=++s.picker_generation;auto next=std::make_shared<FilePicker>();next->root=s.picker.root;next->current=s.picker.current;next->folders=s.picker.folders;next->extension=s.picker.extension;next->search=s.picker.search;next->show_hidden=s.picker.show_hidden;next->sort=s.picker.sort;next->ascending=s.picker.ascending;auto last=s.picker_last;s.picker_loading=true;s.picker_selected=-1;s.picker_status.clear();s.dirty=true;s.picker_job=s.tasks->submit([next,target,initial,last](const std::atomic_bool& stop){if(initial)next->open(target,last,next->folders);next->scan(initial?next->current:target,&stop);},[&s,next,generation](std::exception_ptr error,bool cancelled){if(generation!=s.picker_generation||!s.picker_active)return;s.picker_loading=false;if(error){try{std::rethrow_exception(error);}catch(const std::exception& e){s.picker_status=e.what();}catch(...){s.picker_status="Error de almacenamiento";}}else if(!cancelled){s.picker=std::move(*next);s.picker_list.set(0);s.picker_status=std::to_string(s.picker.entries.size())+" elementos";}s.dirty=true;});if(!s.picker_job){s.picker_loading=false;s.picker_status="No se pudo iniciar la lectura";}}
