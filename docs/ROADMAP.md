@@ -20,3 +20,7 @@
 - https://developer.android.com/ndk/reference/group/a-native-window
 - https://developer.android.com/build/releases/agp-8-7-0-release-notes
 - https://developer.android.com/guide/practices/page-sizes
+
+## Consolidación 0.3.0-dev1
+
+Los puntos de tipografía, layout, controles y auditoría se entregan juntos como desarrollo experimental. Consultar `VALIDATION_0.3.0.md` para distinguir implementación inicial de validación y pendientes de integración. La siguiente revisión depende del resultado real de GitHub Actions y las pruebas de Studio, no de una división artificial en versiones 0.2.1/0.2.2/0.2.3.

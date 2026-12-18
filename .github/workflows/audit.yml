@@ -9,7 +9,7 @@ jobs:
   arm64:
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Release tests
         run: |
           cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DNDKE_BUILD_STUDIO=OFF

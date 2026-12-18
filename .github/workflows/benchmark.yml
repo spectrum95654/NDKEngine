@@ -7,7 +7,7 @@ jobs:
   native-arm64:
     runs-on: ubuntu-24.04-arm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Native ARM64 benchmark
         run: |
           set -o pipefail
@@ -15,14 +15,15 @@ jobs:
           cmake --build build-host --parallel
           mkdir -p dist
           ./build-host/ndke_benchmark | tee dist/arm64-linux-benchmark.txt
-      - uses: actions/upload-artifact@v4
+          ./build-host/ndke_ui_benchmark | tee dist/arm64-ui-benchmark.txt
+      - uses: actions/upload-artifact@v6
         with:
           name: benchmark-linux-arm64
           path: dist/
   android-arm64:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: android-actions/setup-android@v4
       - name: Android NDK
         run: sdkmanager "ndk;28.2.13676358"
@@ -34,8 +35,8 @@ jobs:
             -DNDKE_BUILD_STUDIO=OFF -DNDKE_BUILD_BENCHMARK=ON -DNDKE_BUILD_DEVICE_TESTS=ON
           cmake --build build-bench-arm64 --parallel
           mkdir -p dist
-          cp build-bench-arm64/ndke_benchmark build-bench-arm64/ndke_device_tests build-bench-arm64/ndke_device_graphics_tests dist/
-      - uses: actions/upload-artifact@v4
+          cp build-bench-arm64/ndke_benchmark build-bench-arm64/ndke_device_tests build-bench-arm64/ndke_device_graphics_tests build-bench-arm64/ndke_device_display_tests build-bench-arm64/ndke_ui_benchmark dist/
+      - uses: actions/upload-artifact@v6
         with:
           name: benchmark-android-arm64
           path: dist/

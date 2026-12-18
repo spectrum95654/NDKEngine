@@ -62,3 +62,7 @@ No se modificó GDIEngine ni GitHubManagerNative.
 ## NDKEngine 0.2.0-dev1 — migración GDIEngine
 
 La capa de gráficos, iconos y controles se amplía con los modelos portátiles de GDIEngine v0.8.45. Ver [inventario de módulos, alcance y validación](docs/MIGRATION_GDIENGINE_0.8.45.md). Las secciones anteriores describen la base v0.1.0; la fuente diagnóstica, la firma Debug efímera y el empaquetado nativo siguen vigentes. El catálogo Android nuevo requiere validación en dispositivo.
+
+## 0.3.0-dev1 — consolidación experimental
+
+Nueva capa de métricas, distribución adaptable sin zoom global, texto Unicode suavizado mediante el adaptador estático opcional `NDKEngineAndroid` (JNI hacia el rasterizador público de Android, sin DEX propio), controles táctiles revisados, diagnóstico y firma opcional. Ver [estado real y pruebas pendientes](docs/VALIDATION_0.3.0.md). La versión todavía requiere validación NDK/ARM64 y de dispositivo antes de considerarse estable.

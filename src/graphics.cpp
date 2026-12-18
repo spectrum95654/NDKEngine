@@ -58,6 +58,6 @@ void Graphics::arc(double x,double y,double radius,double start,double sweep,dou
     double outer=radius+width/2,inner=std::max(0.,radius-width/2);
     int l=int(std::clamp(std::floor(x-outer),0.,double(s_.width))),r=int(std::clamp(std::ceil(x+outer),0.,double(s_.width)));
     int t=int(std::clamp(std::floor(y-outer),0.,double(s_.height))),b=int(std::clamp(std::ceil(y+outer),0.,double(s_.height)));
-    for(int yy=t;yy<b;++yy)for(int xx=l;xx<r;++xx){unsigned w=0;for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){double dx=xx+(sx+.5)/4-x,dy=yy+(sy+.5)/4-y,d2=dx*dx+dy*dy;if(d2<inner*inner||d2>outer*outer)continue;double a=std::atan2(dy,dx)*180/pi-start;if(a<0)a+=360;if(a<0)a+=360;w+=sweep>=360||a<=sweep;}pixel(xx,yy,ink,w);}
+    for(int yy=t;yy<b;++yy)for(int xx=l;xx<r;++xx){unsigned w=0;for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){double dx=xx+(sx+.5)/4-x,dy=yy+(sy+.5)/4-y,d2=dx*dx+dy*dy;if(d2<inner*inner||d2>outer*outer)continue;if(sweep>=360){++w;continue;}double a=std::atan2(dy,dx)*180/pi-start;if(a<0)a+=360;if(a<0)a+=360;w+=a<=sweep;}pixel(xx,yy,ink,w);}
 }
 }

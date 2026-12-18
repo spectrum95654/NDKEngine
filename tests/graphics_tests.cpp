@@ -8,6 +8,7 @@
 #include <limits>
 using namespace ndke;
 static Pixel reference(Pixel paper,Pixel ink,unsigned w){w=std::min(w,16u);Pixel p=0;for(unsigned s=0;s<32;s+=8)p|=((((paper>>s)&255)*(16-w)+((ink>>s)&255)*w+8)/16)<<s;return p;}
+struct MockText final:TextService {int called=0,px=0;bool draw(Graphics& g,Rect r,std::string_view text,int size,bool,Pixel ink)noexcept override{++called;px=size;assert(text==u8"Perú");g.basic().fill({r.x,r.y,1,1},ink);return true;}void clear()noexcept override{}};
 int main(){
  constexpr Pixel guard=0xdeadbeef,black=rgba(0,0,0),white=rgba(255,255,255);
  // Exhaustive channel pairs, all weights, unaligned vector address and odd tail.
@@ -27,7 +28,10 @@ int main(){
  for(auto family:families)for(unsigned i=0;i<family.second;++i){g.basic().clear(black);icons.draw(g,0,0,24,{family.first,i},white);assert(std::any_of(data.begin(),data.end(),[&](Pixel p){return p!=black&&p!=guard;}));padding();}
  for(unsigned i=2;i<=5;++i){g.basic().clear(black);icons.draw(g,0,0,24,{IconFamily::RgbLabel,i},white);assert(std::any_of(data.begin(),data.end(),[&](Pixel p){return p!=black&&p!=guard;}));}
  icons.set_budget(0);assert(icons.bytes()==0);icons.draw(g,0,0,24,Glyph::Save,white);assert(icons.bytes()==0);padding();
- UI ui(g,icons,dark_theme(),1);Rect q{3,4,90,38};assert(ui.slider_value(q,13)==0);assert(ui.slider_value(q,83)==100);ui.button(q,"TEST",{},Glyph::Save);ui.toggle(q,true);ui.check(q,true);ui.radio(q,true);ui.range(q,20,80);ui.slider(q,50);ui.dropdown(q,"ITEM",false);ui.field(q,"123");
+ UI ui(g,icons,dark_theme(),1);Rect q{3,4,90,38};assert(ui.slider_value(q,11)==0);assert(ui.slider_value(q,85)==100);ui.button(q,"TEST",{},Glyph::Save);ui.toggle(q,true);ui.check(q,true);ui.radio(q,true);ui.range(q,20,80);ui.slider(q,50);ui.dropdown(q,"ITEM",false);ui.field(q,"123");
  ProgressModel progress{};progress.value=65;for(int i=0;i<4;++i){progress.options.shape=gdi_engine::ProgressShape(i);ui.progress(q,progress);progress.options.mode=gdi_engine::ProgressMode::Indeterminate;ui.progress(q,progress,300);progress.options.mode=gdi_engine::ProgressMode::Determinate;}for(int i=0;i<6;++i){LoadingStyle l{};l.shape=gdi_engine::LoadingShape(i);ui.loading(q,l,200);}std::string_view values[]={"A","B","C","D"};ui.list(q,values,4,0,1,12);ui.grid(q,values,2,2,1);ui.tabs(q,values,4,1);Pixel palette[]={black,white,rgba(255,0,0),rgba(0,255,0)};ui.palette(q,palette,4,2,1);int graph[]={0,50,100};ui.graph(q,graph,3,0,100);ui.notice(q,"NOTICE",1);ui.dialog(q,"TITLE","TEXT");padding();
+ MockText font;UI localized(g,icons,dark_theme(),2,&font,1.25f);localized.label({4,5,60,30},u8"Perú",14);assert(font.called==1&&font.px==35);localized.label({-100,0,10,30},u8"Perú");assert(font.called==1);padding();
+ // Expanded damage rect: redraw a translated sub-surface without touching neighbors.
+ g.basic().clear(black);Graphics crop({data.data()+1+10*S+8,30,20,S});crop.basic().clear(white);for(int y=0;y<H;++y)for(int x=0;x<W;++x)assert(data[1+y*S+x]==(x>=8&&x<38&&y>=10&&y<30?white:black));padding();
  std::cout<<"PASS: RGBA coverage, clipping, AA, icon families, cache and control painting\n";
 }

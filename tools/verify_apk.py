@@ -7,7 +7,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     b = z.read(libs[0])
     assert b[:6] == b"\x7fELF\x02\x01"
     assert struct.unpack_from("<H", b, 18)[0] == 183, "Not AArch64"
-    assert not any(n.endswith(".dex") for n in z.namelist()), "Unexpected managed bytecode"
+    assert not any(n.lower().endswith(".dex") for n in z.namelist()), "Unexpected managed bytecode"
     # Check PT_LOAD alignment in ELF64. APK entry alignment/signature separate.
     phoff = struct.unpack_from("<Q", b, 32)[0]
     phentsize, phnum = struct.unpack_from("<HH", b, 54)

@@ -12,3 +12,6 @@ local.properties
 /ndke_benchmark*
 /results/
 /dist/
+
+/signed-dist/
+*.p12

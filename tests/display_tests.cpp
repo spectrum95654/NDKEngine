@@ -1,0 +1,3 @@
+#include "ndkengine/display.hpp"
+#include <cassert>
+int main(){using namespace ndke;auto m=DisplayMetrics::from_dpi(320,1.25f);assert(m.dp(40)==80&&m.sp(14)==35);AdaptiveLayout a{m,720,1000,0},b{m,1440,600,0};assert(a.y(48)==b.y(48));assert(a.x(12)==24&&b.x(12)==24);assert(a.x(348)==696&&b.x(348)==1416);assert(a.columns(672,48,4,10)==6&&b.columns(1392,48,4,10)==10);assert(a.max_scroll()==292);assert(b.max_scroll()==692);assert(utf16(u8"España Perú") == u"España Perú");assert(utf16(u8"😀").size()==2);assert(utf16("\xFF")==u"\uFFFD");assert(utf16("\xE2X")==u"\uFFFDX");assert(utf16("\xED\xA0\x80")==u"\uFFFD");}
