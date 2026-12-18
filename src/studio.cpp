@@ -63,7 +63,7 @@ void draw(Studio& s){
   auto R=[&](int x,int y,int w,int h){auto q=s.rect(x,y,w,h);q.x-=s.clipX;q.y-=s.clipY;return q;};
   auto text=[&](int x,int y,int w,int h,std::string_view str,int sz=14){ui.label(R(x,y,w,h),str,sz);};
   auto btn=[&](int id,int x,int y,int w,int h,std::string_view str,bool selected=false,Glyph glyph=Glyph::Count){auto q=R(x,y,w,h);ui.button(q,str,{selected,s.pressed==id,false,s.keyboard_focus==id},glyph);s.hit(q,id);};
-  text(12,10,270,28,"NDKEngine Studio",18);text(12,39,270,20,"0.5.1-dev1 · ARM64 NEON",12);{auto q=R(12,10,336,48);q.x+=q.w-std::min(q.w,s.dp(52));q.w=std::min(q.w,s.dp(52));ui.button(q,s.dark?"Día":"Noche",{false,s.pressed==1,false,s.keyboard_focus==1});s.hit(q,1);}
+  text(12,10,270,28,"NDKEngine Studio",18);text(12,39,270,20,"0.5.1-dev2 · ARM64 NEON",12);{auto q=R(12,10,336,48);q.x+=q.w-std::min(q.w,s.dp(52));q.w=std::min(q.w,s.dp(52));ui.button(q,s.dark?"Día":"Noche",{false,s.pressed==1,false,s.keyboard_focus==1});s.hit(q,1);}
   ui.tabs(R(12,68,336,48),tabs,8,s.page);for(int i=0;i<8;++i){int a=12+336*i/8,z=12+336*(i+1)/8;s.hit(R(a,68,z-a,48),10+i);}
   if(s.page==0){
    text(12,120,336,24,"Controles táctiles");btn(20,12,150,164,48,"Botón",s.on,Glyph::Save);ui.button(R(184,150,164,48),"Deshabilitado",{false,false,true});

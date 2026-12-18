@@ -1,4 +1,4 @@
-# NDKEngine v0.5.1-dev1
+# NDKEngine v0.5.1-dev2
 **Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0. Para el estado actual, ver [migración sin DEX](docs/VALIDATION_0.5.1.md) y [auditoría histórica de los 42 puntos](docs/VALIDATION_0.5.0.md).
 
 ## Objetivo
@@ -83,3 +83,7 @@ Opciones CMake: `NDKE_BUILD_ADVANCED`, `NDKE_BUILD_APP_CONTROLS` y `NDKE_BUILD_A
 ## 0.5.1-dev1 — APK sin DEX propio
 
 `NativeActivity` con `hasCode=false`, servicios JNI directos y verificación estricta de DEX en Release/Debug antes y después de firmar. El editor nativo conserva IME y selección, con casilla para confirmar al cerrar. SAF de nueva selección y resultados de permisos dinámicos no disponibles; consultar [VALIDATION_0.5.1.md](docs/VALIDATION_0.5.1.md) para integración y límites. El renderizador, los modelos y los tres workflows independientes se conservan.
+
+## 0.5.1-dev2 — corrección JNI NDK r28
+
+Se corrige `AttachCurrentThread` en `src/android_platform.cpp` usando la interfaz C++ de Android (`JNIEnv**`). Sin cambios en el manifiesto, renderizador o política sin DEX. Compilación Android real pendiente.

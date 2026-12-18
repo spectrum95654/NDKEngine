@@ -125,7 +125,7 @@ struct AndroidPlatformState {
    j.call(in,"close","()V");closer.o=nullptr;if(importing){if(fsync(fd)!=0)throw JniError("Error al sincronizar archivo");if(close(fd)!=0){fd=-1;throw JniError("Error al cerrar archivo");}fd=-1;return temp;}return j.encode(j.bytes(data));
   }catch(...){if(fd>=0)close(fd);if(importing&&!temp.empty())unlink(temp.c_str());throw;}
  }
- void io_loop(){JNIEnv* env=nullptr;auto vm=a->vm;if(vm->functions->AttachCurrentThread(vm,reinterpret_cast<void**>(&env),nullptr)!=JNI_OK)env=nullptr;
+ void io_loop(){JNIEnv* env=nullptr;auto vm=a->vm;if(vm->AttachCurrentThread(&env,nullptr)!=JNI_OK)env=nullptr;
   for(;;){Request r;{std::unique_lock<std::mutex> g(lock);cv.wait(g,[&]{return closing||!io_queue.empty();});if(closing)break;r=std::move(io_queue.front());io_queue.pop_front();}if(!env){reply(r.id,-1,"No se pudo adjuntar JNI");continue;}Jni j{env};Frame f(env);try{if(!f.ok)throw JniError("JNI sin memoria");auto value=r.op.rfind("secure-",0)==0?secure(j,a->clazz,r):storage(j,a->clazz,r);if(stopped()&&r.op=="import-file")unlink(value.c_str());else reply(r.id,1,std::move(value));}catch(const std::exception& x){reply(r.id,-1,x.what());}}
   if(env)vm->DetachCurrentThread();
  }

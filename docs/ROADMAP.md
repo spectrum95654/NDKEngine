@@ -32,3 +32,7 @@ Se incorpora base de aplicación y puente Android. Consultar `VALIDATION_0.5.0.m
 ## 0.5.1-dev1
 
 Retirada del DEX propio. Validar en Android los servicios JNI portados, el cierre del editor, almacenamiento/Keystore y la ausencia de DEX en los APK de CI. SAF con nueva autorización y permisos dinámicos con callback permanecen pendientes en esta arquitectura. Ver `VALIDATION_0.5.1.md`.
+
+## 0.5.1-dev2
+
+Hotfix de compilación JNI NDK r28; repetir CI y validar en dispositivo. No cambia el alcance funcional de dev1.
