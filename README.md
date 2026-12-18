@@ -1,4 +1,4 @@
-# NDKEngine v0.5.3-dev1
+# NDKEngine v0.5.3-dev2
 **Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0. Para el estado actual, ver [migración sin DEX](docs/VALIDATION_0.5.1.md) y [auditoría histórica de los 42 puntos](docs/VALIDATION_0.5.0.md).
 
 ## Objetivo
@@ -100,3 +100,6 @@ Compatibilidad con los iteradores de `std::filesystem::path` de libc++ (Android 
 
 ## 0.5.3-dev1 — explorador renovado
 Vista reutilizable `file_picker_view.hpp`, iconos vectoriales por tipo, acciones compactas, búsqueda por nombre, accesos rápidos y archivos ocultos. El host conserva permisos, tareas y confirmación de selección.
+
+## 0.5.3-dev2 — navegación Atrás
+El gesto o botón Atrás utiliza la ruta de compatibilidad de NativeActivity: cierra el editor o menú, cancela una lectura en curso, sube de carpeta o cierra el selector en la raíz. No se implementa la animación predictiva moderna ni se añaden DEX. Validar en Android real.

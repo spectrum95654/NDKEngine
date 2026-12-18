@@ -6,3 +6,6 @@
 - Pruebas: modelo de archivos con Clang ASan/UBSan; vista e iconos con ASan/UBSan, enlazados a los objetos de renderizado escalar de pruebas host anteriores; 18 combinaciones de tamaño y menú en ambos temas. Sintaxis Studio con cabeceras Android simuladas; 9 pruebas de empaquetado sintético. No se realizó compilación con NDK ni prueba en Android.
 - La búsqueda, filtro y nueva carpeta abren una fila editable de ancho completo: tocar el campo para editar.
 - Sin cambios al puente JNI, permisos, manifiesto ni renderizador NEON.
+
+## dev2 — Atrás del sistema
+El manifiesto desactiva el modo predictivo de la actividad; se usa KEYCODE_BACK de compatibilidad, consumiendo DOWN y UP para navegación interna y respetando cancelación. En el selector: editor, menú, cancelar lectura, carpeta superior, cerrar en raíz. El modelo y la navegación se prueban con `picker_back_tests.cpp`. La recepción del gesto real, IME y comportamiento de la ROM requieren una prueba en dispositivo. versionCode 11. Sin Java/DEX añadido.

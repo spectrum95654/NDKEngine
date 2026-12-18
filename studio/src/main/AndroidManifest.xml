@@ -8,6 +8,7 @@
         <activity android:name="android.app.NativeActivity" android:exported="true"
             android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density"
             android:screenOrientation="unspecified"
+            android:enableOnBackInvokedCallback="false"
             android:windowSoftInputMode="adjustResize">
             <meta-data android:name="android.app.lib_name" android:value="ndkstudio" />
             <intent-filter>
