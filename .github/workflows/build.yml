@@ -25,6 +25,22 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
       - name: APK Release (unsigned)
         run: gradle --no-daemon :studio:assembleRelease
+      - name: Diagnose APK DEX
+        run: |
+          apk=studio/build/outputs/apk/release/studio-release-unsigned.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          echo "=== APK CONTENTS ==="
+          unzip -l "$apk"
+          echo "=== MANIFEST ==="
+          "$tools/aapt" dump xmltree "$apk" AndroidManifest.xml
+          echo "=== DEX CLASSES ==="
+          while IFS= read -r dex; do
+            tmp=$(mktemp)
+            unzip -p "$apk" "$dex" > "$tmp"
+            echo "File: $dex"
+            "$tools/dexdump" "$tmp" | grep 'Class descriptor' || true
+            rm -f "$tmp"
+          done < <(unzip -Z1 "$apk" | grep -E '\.dex$' || true)
       - name: Verify APK payload and extract library
         run: |
           python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk
