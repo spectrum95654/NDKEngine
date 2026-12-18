@@ -41,6 +41,10 @@ jobs:
             "$tools/dexdump" "$tmp" | grep 'Class descriptor' || true
             rm -f "$tmp"
           done < <(unzip -Z1 "$apk" | grep -E '\.dex$' || true)
+      - name: Remove generated resource DEX (Release unsigned)
+        run: |
+          apk=studio/build/outputs/apk/release/studio-release-unsigned.apk
+          python3 tools/strip_resource_dex.py "$apk" "$apk" "$ANDROID_HOME/build-tools/35.0.0"
       - name: Verify APK payload and extract library
         run: |
           python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk
@@ -55,8 +59,16 @@ jobs:
         with:
           name: NDKEngineStudio-arm64-release
           path: dist/
-      - name: APK Debug (installable, debug signature)
+      - name: APK Debug (unsigned before native-only packaging)
         run: gradle --no-daemon :studio:assembleDebug
+      - name: Remove generated resource DEX and sign Debug
+        run: |
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          dir=studio/build/outputs/apk/debug
+          python3 tools/strip_resource_dex.py "$dir/studio-debug-unsigned.apk" "$dir/studio-debug-native-unsigned.apk" "$tools"
+          key="$RUNNER_TEMP/ndke-debug.jks"
+          keytool -genkeypair -keystore "$key" -storetype JKS -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$dir/studio-debug.apk" "$dir/studio-debug-native-unsigned.apk"
       - name: Verify Debug APK
         run: |
           python3 tools/verify_apk.py studio/build/outputs/apk/debug/studio-debug.apk

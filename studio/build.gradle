@@ -23,6 +23,10 @@ android {
         cmake { path file('../CMakeLists.txt'); version '3.22.1' }
     }
     buildTypes {
+        debug {
+            // Remove generated resource DEX before signing in CI.
+            signingConfig null
+        }
         release {
             minifyEnabled false
             // No ephemeral release key. Sign separately with user's persistent key.
