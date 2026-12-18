@@ -15,14 +15,14 @@ add_compile_options(-march=armv8-a)
 # Android Release optimization
 if(ANDROID AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(
-    $<$<CONFIG:Release>:-O3>
-    $<$<CONFIG:Release>:-ffunction-sections>
-    $<$<CONFIG:Release>:-fdata-sections>
-    $<$<CONFIG:Release>:-flto=full>
+    $<$<CONFIG:Release,RelWithDebInfo>:-O3>
+    $<$<CONFIG:Release,RelWithDebInfo>:-ffunction-sections>
+    $<$<CONFIG:Release,RelWithDebInfo>:-fdata-sections>
+    $<$<CONFIG:Release,RelWithDebInfo>:-flto=full>
   )
   add_link_options(
-    $<$<CONFIG:Release>:-Wl,--gc-sections>
-    $<$<CONFIG:Release>:-flto=full>
+    $<$<CONFIG:Release,RelWithDebInfo>:-Wl,--gc-sections>
+    $<$<CONFIG:Release,RelWithDebInfo>:-flto=full>
   )
 endif()
 

@@ -9,7 +9,17 @@ namespace {
 struct Frame{JNIEnv* e;bool ok;explicit Frame(JNIEnv* p):e(p),ok(p&&p->PushLocalFrame(32)==0){}~Frame(){if(e){if(e->ExceptionCheck())e->ExceptionClear();if(ok)e->PopLocalFrame(nullptr);}}};
 constexpr std::size_t budget=512*1024;
 }
-AndroidText::AndroidText(JavaVM* v)noexcept:vm_(v){if(!v)return;if(v->GetEnv(reinterpret_cast<void**>(&env_),JNI_VERSION_1_6)==JNI_EDETACHED){attached_=v->functions->AttachCurrentThread(v,reinterpret_cast<void**>(&env_),nullptr)==JNI_OK;if(!attached_)env_=nullptr;}}
+AndroidText::AndroidText(JavaVM* v) noexcept : vm_(v) {
+    if (!v) return;
+    void* raw = nullptr;
+    const jint status = v->GetEnv(&raw, JNI_VERSION_1_6);
+    if (status == JNI_OK) {
+        env_ = static_cast<JNIEnv*>(raw);
+    } else if (status == JNI_EDETACHED) {
+        attached_ = v->AttachCurrentThread(&env_, nullptr) == JNI_OK;
+        if (!attached_) env_ = nullptr;
+    }
+}
 AndroidText::~AndroidText(){clear();if(attached_)vm_->DetachCurrentThread();}
 void AndroidText::clear()noexcept{std::vector<Entry>().swap(entries_);bytes_=0;}
 float AndroidText::font_scale(jobject a)noexcept{
