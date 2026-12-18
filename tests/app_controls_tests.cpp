@@ -1,0 +1,5 @@
+#include "ndkengine/app_controls.hpp"
+#include <cassert>
+#include <vector>
+#include <iostream>
+int main(){using namespace ndke;constexpr int W=320,H=250,S=337;constexpr Pixel guard=0xdeadbeef;std::vector<Pixel> pixels(S*H+2,guard);Graphics g({pixels.data()+1,W,H,S});IconWorkspace icons;auto t=light_theme();UI ui(g,icons,t);g.basic().clear(t.background);TextEditModel edit(EditKind::Multiline);assert(edit.assign(u"a\nb"));paint_textbox(ui,{-4,1,160,50},edit);TextEditModel p(EditKind::Password);assert(p.assign(u"secret"));paint_textbox(ui,{165,1,150,44},p);DataTable table;table.rows={{"z","M"},{"a","A"}};table.reset();table.sort(0,true);table.toggle(0);paint_table(ui,{0,58,320,90},table,0,30,{"File","Status"});gdi_engine::TemperatureSeries hist;hist.add(1000,10);hist.add(2000,90);hist.gap(3000);hist.add(4000,40);paint_history(g,t,{0,150,320,100},hist,4000,4000,100);assert(pixels.front()==guard&&pixels.back()==guard);for(int y=0;y<H;++y)for(int x=W;x<S;++x)assert(pixels[1+y*S+x]==guard);assert(pixels[1+20*S+1]!=guard);std::cout<<"PASS: text/table/history drawing and stride guards\n";}

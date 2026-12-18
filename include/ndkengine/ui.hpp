@@ -44,5 +44,6 @@ public:
     void notice(Rect,std::string_view,int kind) noexcept;
     void dialog(Rect,std::string_view,std::string_view) noexcept;
     void field(Rect,std::string_view,ControlState={}) noexcept;
+    void edit_field(Rect,std::string_view,ControlState={},Glyph=Glyph::Count,bool multiline=false) noexcept;
 };
 }

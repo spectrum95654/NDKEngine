@@ -24,3 +24,11 @@
 ## Consolidación 0.3.0-dev1
 
 Los puntos de tipografía, layout, controles y auditoría se entregan juntos como desarrollo experimental. Consultar `VALIDATION_0.3.0.md` para distinguir implementación inicial de validación y pendientes de integración. La siguiente revisión depende del resultado real de GitHub Actions y las pruebas de Studio, no de una división artificial en versiones 0.2.1/0.2.2/0.2.3.
+
+## 0.5.0-dev1
+
+Se incorpora base de aplicación y puente Android. Consultar `VALIDATION_0.5.0.md` para la auditoría de los 42 puntos aprobados; quedan pendientes integración/validación en Android, edición inline si necesaria, accesibilidad virtual, insets completos, energía y optimización de daño/scroll según pruebas reales.
+
+## 0.5.1-dev1
+
+Retirada del DEX propio. Validar en Android los servicios JNI portados, el cierre del editor, almacenamiento/Keystore y la ausencia de DEX en los APK de CI. SAF con nueva autorización y permisos dinámicos con callback permanecen pendientes en esta arquitectura. Ver `VALIDATION_0.5.1.md`.

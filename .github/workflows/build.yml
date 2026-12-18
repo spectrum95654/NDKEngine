@@ -23,6 +23,8 @@ jobs:
         run: sdkmanager --version
       - name: SDK and NDK
         run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: APK packaging policy (synthetic fixtures)
+        run: python3 tests/test_apk_tools.py
       - name: APK Release (unsigned)
         run: gradle --no-daemon :studio:assembleRelease
       - name: Diagnose APK DEX
@@ -47,10 +49,10 @@ jobs:
           python3 tools/strip_resource_dex.py "$apk" "$apk" "$ANDROID_HOME/build-tools/35.0.0"
       - name: Verify APK payload and extract library
         run: |
-          python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk
+          python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk "$ANDROID_HOME/build-tools/35.0.0"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 studio/build/outputs/apk/release/studio-release-unsigned.apk
           mkdir -p dist
-          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.4.0-dev1-arm64-unsigned.apk
+          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.5.1-dev1-arm64-unsigned.apk
           archive=$(find studio/.cxx -name libNDKEngine.a -print -quit)
           test -n "$archive"
           cp "$archive" dist/libNDKEngine.a
@@ -58,6 +60,10 @@ jobs:
           test -n "$adapter"
           cp "$adapter" dist/libNDKEngineAndroid.a
           cp -r include dist/
+          mkdir -p dist/integration
+          cp src/android_entry.cpp docs/VALIDATION_0.5.1.md dist/integration/
+          wc -c dist/*.apk dist/*.a | tee dist/size-report.txt
+          unzip -l dist/NDKEngineStudio-v0.5.1-dev1-arm64-unsigned.apk >> dist/size-report.txt
       - uses: actions/upload-artifact@v6
         with:
           name: NDKEngineStudio-arm64-release
@@ -80,9 +86,9 @@ jobs:
           printf '%s' "$KEYSTORE_B64" | base64 -d > "$key"
           mkdir -p signed-dist
           tools="$ANDROID_HOME/build-tools/35.0.0"
-          apk=signed-dist/NDKEngineStudio-v0.4.0-dev1-arm64.apk
+          apk=signed-dist/NDKEngineStudio-v0.5.1-dev1-arm64.apk
           "$tools/apksigner" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --out "$apk" studio/build/outputs/apk/release/studio-release-unsigned.apk
-          python3 tools/verify_apk.py "$apk"
+          python3 tools/verify_apk.py "$apk" "$tools"
           "$tools/zipalign" -c -P 16 4 "$apk"
           "$tools/apksigner" verify "$apk"
       - uses: actions/upload-artifact@v6
@@ -102,7 +108,7 @@ jobs:
           "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out "$dir/studio-debug.apk" "$dir/studio-debug-native-unsigned.apk"
       - name: Verify Debug APK
         run: |
-          python3 tools/verify_apk.py studio/build/outputs/apk/debug/studio-debug.apk
+          python3 tools/verify_apk.py studio/build/outputs/apk/debug/studio-debug.apk "$ANDROID_HOME/build-tools/35.0.0"
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 studio/build/outputs/apk/debug/studio-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify studio/build/outputs/apk/debug/studio-debug.apk
       - uses: actions/upload-artifact@v6

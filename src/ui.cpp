@@ -62,4 +62,12 @@ void UI::graph(Rect r,const int* a,int count,int low,int high,bool bars) noexcep
 void UI::notice(Rect r,std::string_view text,int kind) noexcept {panel(r);int n=std::min(px(24),r.h);icons_.draw(g_,r.x+px(8),r.y+(r.h-n)/2,n,{IconFamily::Notice,unsigned(std::clamp(kind,0,4))},t_.accent);label({r.x+n+px(16),r.y,r.w-n-px(24),r.h},text);}
 void UI::dialog(Rect r,std::string_view title,std::string_view body) noexcept {panel(r,12);label({r.x+px(10),r.y+px(6),r.w-px(20),px(32)},title,18);label({r.x+px(10),r.y+px(42),r.w-px(20),px(32)},body,14);}
 void UI::field(Rect r,std::string_view value,ControlState s) noexcept {g_.frame(r,px(6),px(s.focused?2:1),s.disabled?t_.disabled:t_.surface,s.focused?t_.accent:t_.border);label({r.x+px(8),r.y,r.w-px(16),r.h},value);}
+void UI::edit_field(Rect r,std::string_view value,ControlState s,Glyph glyph,bool multiline) noexcept {
+    g_.frame(r,px(6),px(s.focused?2:1),s.disabled?t_.disabled:t_.surface,s.focused?t_.accent:t_.border);
+    int margin=px(8),n=std::min({px(18),r.h-2*margin,r.w/3});Rect q{r.x+margin,r.y,r.w-2*margin,r.h};
+    if(glyph!=Glyph::Count&&n>0){icons_.draw(g_,q.x,r.y+(r.h-n)/2,n,glyph,t_.muted);q.x+=n+margin;q.w-=n+margin;}
+    if(!multiline){label(q,value,14,false,s.disabled?t_.muted:t_.text);return;}
+    int line=std::max(1,px(20));q.y+=px(3);q.h=line;int rows=std::max(0,(r.h-px(6))/line);for(int i=0;i<rows&&!value.empty();++i){auto k=value.find('\n');auto part=value.substr(0,k);if(!part.empty()&&part.back()=='\r')part.remove_suffix(1);label(q,part);if(k==std::string_view::npos)break;value.remove_prefix(k+1);q.y+=line;}
+}
+
 }

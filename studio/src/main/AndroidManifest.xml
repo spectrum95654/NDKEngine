@@ -1,9 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application android:label="NDKEngine Studio" android:hasCode="false"
         android:theme="@style/StudioTheme" android:allowBackup="false">
         <activity android:name="android.app.NativeActivity" android:exported="true"
             android:configChanges="orientation|keyboardHidden|screenSize|screenLayout|density"
-            android:screenOrientation="unspecified">
+            android:screenOrientation="unspecified"
+            android:windowSoftInputMode="adjustResize">
             <meta-data android:name="android.app.lib_name" android:value="ndkstudio" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

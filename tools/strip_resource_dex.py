@@ -20,6 +20,7 @@ def run(*args):
 
 def clean(src, dst, tools):
     src, dst, tools = map(Path, (src, dst, tools))
+    # A hasCode=true APK must never be stripped.
     manifest = run(tools / 'aapt', 'dump', 'xmltree', src, 'AndroidManifest.xml')
     require(re.search(r'android:hasCode\([^\n]*?\)=\(type 0x12\)0x0\s*$', manifest, re.M),
             'Compiled manifest must declare hasCode=false')

@@ -1,8 +1,8 @@
-# NDKEngine v0.4.0-dev1
-**Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0.
+# NDKEngine v0.5.1-dev1
+**Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0. Para el estado actual, ver [migración sin DEX](docs/VALIDATION_0.5.1.md) y [auditoría histórica de los 42 puntos](docs/VALIDATION_0.5.0.md).
 
 ## Objetivo
-Motor 2D C++17, ARM64, enlace estático modular, sin WebView, frameworks de UI, servicios, permisos de red ni root. El núcleo se enlaza en la biblioteca compartida de la aplicación, como requiere NativeActivity. No contiene código Java/Kotlin propio. Usa el framebuffer de ANativeWindow (no el framebuffer físico ni acceso privilegiado).
+Motor 2D C++17, ARM64, enlace estático modular, sin WebView, frameworks de UI, servicios, permisos de red ni root. El núcleo se enlaza en la biblioteca compartida de la aplicación, como requiere NativeActivity. Desde v0.5.1 el acceso a IME y servicios usa JNI directo a clases públicas del framework, sin código Java propio ni DEX en el APK final. Usa el framebuffer de ANativeWindow (no el framebuffer físico ni acceso privilegiado).
 
 ## Qué contiene
 - `NDKEngine`: biblioteca estática con superficies RGBA8888, clipping, stride, relleno de rectángulos y bordes redondeados, fuente bitmap ASCII de diagnóstico y backends escalar/NEON.
@@ -70,3 +70,16 @@ Nueva capa de métricas, distribución adaptable sin zoom global, texto Unicode 
 ## 0.4.0-dev1 — controles avanzados
 
 Selector HSV/RGB/HEX (API), editor táctil de curva, lista virtual con scroll continuo y menú emergente anclado. Reutiliza modelos originales sin modificaciones. Ver [auditoría y pendientes](docs/VALIDATION_0.4.0.md).
+
+## 0.5.0-dev1 — base de aplicaciones (histórico)
+
+- Campos C++ TextBox, TextArea, SearchBox, PasswordBox, NumericBox y ReadOnlyBox con modelo compartido UTF-16 y edición modal mediante controles oficiales Android. No son campos inline C++ editables todavía.
+- Puente Java/JNI para IME, SAF, portapapeles, permisos, preferencias, notificaciones, intents, tema, insets, haptics, anuncios accesibles y Android Keystore. APK con DEX propio obligatorio, sin Compose/Flutter/WebView.
+- Nuevos modelos y pintura para aplicación, tabla, histórico, log, layout, navegación, gestos, inercia, tareas y daño selectivo. Studio incorpora Texto y App.
+- El alcance, usos del puente y limitaciones están en [VALIDATION_0.5.0.md](docs/VALIDATION_0.5.0.md). La compilación SDK/NDK y validación móvil son pendientes.
+
+Opciones CMake: `NDKE_BUILD_ADVANCED`, `NDKE_BUILD_APP_CONTROLS` y `NDKE_BUILD_ANDROID_PLATFORM` (ON por defecto); Studio necesita los tres módulos. Para apps sin Studio, desactivar `NDKE_BUILD_STUDIO`; desactivar el adaptador de servicios Android si la app solo usa rasterización de texto.
+
+## 0.5.1-dev1 — APK sin DEX propio
+
+`NativeActivity` con `hasCode=false`, servicios JNI directos y verificación estricta de DEX en Release/Debug antes y después de firmar. El editor nativo conserva IME y selección, con casilla para confirmar al cerrar. SAF de nueva selección y resultados de permisos dinámicos no disponibles; consultar [VALIDATION_0.5.1.md](docs/VALIDATION_0.5.1.md) para integración y límites. El renderizador, los modelos y los tres workflows independientes se conservan.

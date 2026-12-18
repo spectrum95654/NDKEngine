@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v5
+      - name: APK packaging policy (synthetic fixtures)
+        run: python3 tests/test_apk_tools.py
       - name: Release tests
         run: |
           cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DNDKE_BUILD_STUDIO=OFF
