@@ -1,0 +1,48 @@
+name: Android ARM64 build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
+      - name: APK Release (unsigned)
+        run: gradle --no-daemon :studio:assembleRelease
+      - name: Verify APK payload and extract library
+        run: |
+          python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 studio/build/outputs/apk/release/studio-release-unsigned.apk
+          mkdir -p dist
+          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.1.0-dev1-arm64-unsigned.apk
+          archive=$(find studio/.cxx -name libNDKEngine.a -print -quit)
+          test -n "$archive"
+          cp "$archive" dist/libNDKEngine.a
+          cp -r include dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NDKEngineStudio-arm64-release
+          path: dist/
+      - name: APK Debug (installable, debug signature)
+        run: gradle --no-daemon :studio:assembleDebug
+      - name: Verify Debug APK
+        run: |
+          python3 tools/verify_apk.py studio/build/outputs/apk/debug/studio-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 studio/build/outputs/apk/debug/studio-debug.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify studio/build/outputs/apk/debug/studio-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NDKEngineStudio-arm64-debug
+          path: studio/build/outputs/apk/debug/studio-debug.apk

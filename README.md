@@ -1,0 +1,60 @@
+# NDKEngine v0.1.0-dev1
+**Abel Elias Ledo Amachi** — primer prototipo independiente del motor gráfico para Android.
+
+## Objetivo
+Motor 2D C++17, ARM64, enlace estático modular, sin WebView, frameworks de UI, servicios, permisos de red ni root. El núcleo se enlaza en la biblioteca compartida de la aplicación, como requiere NativeActivity. No contiene código Java/Kotlin propio. Usa el framebuffer de ANativeWindow (no el framebuffer físico ni acceso privilegiado).
+
+## Qué contiene
+- `NDKEngine`: biblioteca estática con superficies RGBA8888, clipping, stride, relleno de rectángulos y bordes redondeados, fuente bitmap ASCII de diagnóstico y backends escalar/NEON.
+- `NDKEngineStudio`: NativeActivity, renderizado por eventos, botones táctiles, slider, tema claro/oscuro y selector de backend. No requiere ninguna app externa.
+- `tests`: controles de límites, guardas, stride, color, fuente y paridad aleatoria.
+- `benchmarks`: relleno 1080×2400, medición local de CPU; el backend escalar puede ser autovectorizado por el compilador, no se interpreta como CPU sin SIMD.
+- `tools/verify_apk.py`: comprobación de contenido ARM64, ELF, y alineación de segmentos 16 KiB. No sustituye a una prueba funcional.
+- tres workflows independientes.
+
+## Compilar desde GitHub (sin Android Studio)
+1. Crear repositorio vacío **NDKEngine** en GitHub (privado si deseas). Extraer este ZIP y subir **el contenido** de la carpeta NDKEngine a la raíz, incluida la carpeta oculta .github.
+2. En Actions, seleccionar **Android ARM64 build**, ejecutar Run workflow si no arrancó automáticamente al subir el código.
+3. En la ejecución completada, abrir Artifacts y descargar **NDKEngineStudio-arm64-debug**. Extraer su APK e instalarlo en Android. El sistema puede pedir permiso de instalación para el navegador/gestor de archivos utilizado.
+4. **NDKEngineStudio-arm64-release** contiene APK Release *sin firmar*, biblioteca estática y encabezados. Para instalar la Release se requiere firmarla con una clave persistente propia. Las claves Debug de diferentes runners pueden cambiar; Android no permitirá actualizar sobre una firma distinta. Desinstalar elimina los datos de la versión anterior: no hacerlo si hay datos importantes.
+5. **Renderer audit** se ejecuta bajo demanda o con etiquetas v*. **Fill benchmark** se ejecuta bajo demanda sin bloquear la compilación del APK.
+
+No se necesita un secreto ni cuenta de desarrollador Play para probar la variante Debug. No se publica automáticamente una Release de GitHub ni se genera una clave de producción.
+
+## Herramientas fijadas
+- JDK 17, Gradle 8.9, Android Gradle Plugin 8.7.3, SDK compile 35, NDK r28c (28.2.13676358), CMake 3.22.1.
+- minSdk 26, targetSdk 34 provisional para pruebas por instalación directa sin edge-to-edge obligatorio. No es una entrega Play Store. Migrar target/insets antes de publicación.
+- Solo arm64-v8a; nada de x86/ARM32.
+- Gradle es herramienta de empaquetado, no dependencia en tiempo de ejecución.
+- No se incluye Gradle Wrapper binario; setup-gradle instala Gradle en GitHub Actions. Para compilación manual se necesita la misma versión ya instalada.
+
+## Pruebas manuales
+Linux con CMake:
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DNDKE_BUILD_STUDIO=OFF
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure
+```
+Alternativa sin CMake:
+```sh
+g++ -std=c++17 -O2 -Wall -Wextra -Wpedantic -Iinclude src/renderer.cpp tests/renderer_tests.cpp -o ndke_tests
+./ndke_tests
+```
+Para probar el benchmark ARM64 y la paridad NEON, descargar el artefacto de Fill benchmark. En un ordenador con ADB y depuración USB habilitada:
+```sh
+adb push ndke_benchmark /data/local/tmp/ndke_benchmark
+adb push ndke_device_tests /data/local/tmp/ndke_device_tests
+adb shell chmod 700 /data/local/tmp/ndke_benchmark /data/local/tmp/ndke_device_tests
+adb shell /data/local/tmp/ndke_device_tests
+adb shell /data/local/tmp/ndke_benchmark
+adb shell dumpsys meminfo com.abelelias.ndkengine.studio
+adb logcat -s NDKEngine
+```
+Para verificar reposo, observar que no aumenta el contador de frames en logcat sin interacción. Probar fondo/primer plano, rotación, slider y tema; registrar problemas y versión de Android.
+
+## Estado real
+Validado localmente el núcleo C++ sobre Linux x86_64 usando GCC 14, no el APK. No hay Android SDK/NDK ni CMake/Gradle en el entorno actual. No se ha ejecutado GitHub Actions en un repositorio remoto. Pendiente comprobar compilación Android, APK, instalación, NEON real, consumo, diseño y ciclo de vida en dispositivo. No se afirma una cifra de RAM/CPU móvil. Aún no se compara Canvas/GPU.
+ 
+La fuente bitmap es deliberadamente mínima, no adecuada para una aplicación final; falta motor de texto Unicode, IME, accesibilidad, persistencia, insets, controles completos y antialiasing. El backend v0.1 redibuja toda la superficie cuando hay un cambio (no un bucle de FPS), sin optimización de regiones sucias por ahora. Las primitivas reemplazan píxeles; no implementan mezcla alfa.
+ 
+No se modificó GDIEngine ni GitHubManagerNative.

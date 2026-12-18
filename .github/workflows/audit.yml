@@ -1,0 +1,22 @@
+name: Renderer audit
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Release tests
+        run: |
+          cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release -DNDKE_BUILD_STUDIO=OFF
+          cmake --build build-release --parallel
+          ctest --test-dir build-release --output-on-failure
+      - name: Sanitizers
+        run: |
+          cmake -S . -B build-audit -DCMAKE_BUILD_TYPE=Debug -DNDKE_BUILD_STUDIO=OFF -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build-audit --parallel
+          ctest --test-dir build-audit --output-on-failure

@@ -1,0 +1,14 @@
+.gradle/
+**/.cxx/
+**/build/
+build-*/
+local.properties
+*.jks
+*.keystore
+*.apk
+/ndke_tests
+/ndke_benchmark
+/ndke_benchmark_novec
+/ndke_benchmark*
+/results/
+/dist/
