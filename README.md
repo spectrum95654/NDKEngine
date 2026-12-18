@@ -1,4 +1,4 @@
-# NDKEngine v0.5.5
+# NDKEngine v0.5.8
 **Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0. Para el estado actual, ver [migración sin DEX](docs/VALIDATION_0.5.1.md) y [auditoría histórica de los 42 puntos](docs/VALIDATION_0.5.0.md).
 
 ## Objetivo
@@ -111,3 +111,20 @@ El gesto o botón Atrás utiliza la ruta de compatibilidad de NativeActivity: ci
 ## 0.5.5 — primitivas vectoriales y contenedores
 
 API `ndkengine/vector_graphics.hpp` y `ndkengine/containers.hpp`: gradientes, composición RGBA source-over, máscaras, imágenes en memoria, Bézier, polígonos, transformaciones de puntos, recorte rectangular anidado, FlowLayout y SplitView. Se conserva el ScrollView con inercia existente. Consulta [alcance y validación](docs/VALIDATION_0.5.5.md).
+
+## 0.5.6 — fluidez de SplitView y polígonos
+
+Arrastre con captura del punto inicial, invalidación localizada y rasterizado por intersecciones de scanline. Véase [validación](docs/VALIDATION_0.5.6.md).
+
+## 0.5.7 — instrumentos gráficos
+
+`ndkengine/instruments.hpp`: Gauge, RotarySlider (escala normalizada), Heatmap y WaveformView (envolvente min/máx). Modelos y datos del llamador, sin asignaciones internas. Studio: sección Instrumentos gráficos en Datos. El selector circular invalida solo el área de los dos diales y su valor. Véase [validación](docs/VALIDATION_0.5.7.md).
+
+
+## 0.5.8 — catálogo gráfico y composición
+
+- `catalog_controls.hpp`: navegación horizontal/vertical, geometría de Drawer/BottomSheet, Accordion, TreeView virtualizado, visor de código por filas, sugerencias de búsqueda, calendario y reloj, ImageView y gráfica circular. El llamador conserva modelos, datos, selección y acciones.
+- `layers.hpp`: superficies reutilizables con presupuesto explícito, composición de capas RGBA, transformación afín, recorte redondeado antialias, hit-test geométrico y lotes de rellenos ordenados. El contenido de caché se invalida mediante clave de revisión del llamador. La copia de capas opacas tiene un camino NEON ARM64.
+- `interaction.hpp`: captura táctil de dos punteros, zoom, doble toque, desplazamiento en dos ejes, interpolación y transición de paneles bajo reloj del llamador. No se añade ningún temporizador o hilo residente.
+- Studio: nuevos ejemplos bajo Datos, caché acotada de gradientes, pan/zoom de la muestra RGBA, búsqueda editable mediante el puente de texto existente. El ZIP completo sustituye a 0.5.7; el diferencial no elimina archivos.
+- Consultar `docs/VALIDATION_0.5.8.md` para los límites y la validación pendiente en Android.

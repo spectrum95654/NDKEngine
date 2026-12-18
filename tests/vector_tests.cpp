@@ -4,6 +4,8 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <vector>
+#include <random>
 using namespace ndke;
 int main(){
  constexpr auto red=rgba(255,0,0),blue=rgba(0,0,255),white=rgba(255,255,255),black=rgba(0,0,0);
@@ -24,4 +26,17 @@ int main(){
  FlowItem items[]={{40,10},{40,15},{40,20},{120,5}};Rect out[4];int h;assert(flow_layout({10,20,100,100},5,3,items,out,4,h));assert(out[1].x==55&&out[2].y==38&&out[3].y==61&&out[3].w==100&&h==46);assert(!flow_layout({INT32_MAX,0,1,1},0,0,items,out,4,h));
  SplitView split;auto r=split.layout({10,20,100,80},false,10,20,20);assert(r.first.w==45&&r.second.w==45&&r.divider.x==55);assert(split.drag({10,20,100,80},false,10,95,20,20));r=split.layout({10,20,100,80},false,10,20,20);assert(r.first.w==70&&r.second.w==20);r=split.layout({0,0,40,5},true,20,30,30);assert(r.divider.h==5&&r.first.h==0&&r.second.h==0);
 
+ // Pointer capture, no snap on contact, no repaint for identical pixel positions.
+ split.set_ratio(.5);split.begin_drag({10,20,100,80},false,10,51,20,20);
+ assert(!split.drag({10,20,100,80},false,10,51,20,20));
+ assert(split.drag({10,20,100,80},false,10,61,20,20));assert(split.layout({10,20,100,80},false,10,20,20).divider.x==65);
+ assert(!split.drag({10,20,100,80},false,10,61,20,20));split.end_drag();
+ split.set_ratio(.5);split.begin_drag({0,10,80,100},true,10,60,20,20);assert(split.drag({0,10,80,100},true,10,70,20,20));assert(split.layout({0,10,80,100},true,10,20,20).divider.y==65);split.end_drag();
+ // Compare exact 4x4 coverage to original reference including self-intersection,
+ // clipping, alpha, padded stride and the tile boundary.
+ auto compare=[&](const std::vector<FPoint>& poly,int w,int h){int stride=w+3;std::vector<Pixel> got(stride*h,rgba(80,90,100,130)),ref=got;Pixel ink=rgba(200,50,100,173);fill_polygon({got.data(),w,h,stride},poly.data(),poly.size(),ink);
+ for(int y=0;y<h;++y)for(int x=0;x<w;++x){unsigned cov=0;for(int sy=0;sy<4;++sy)for(int sx=0;sx<4;++sx){double u=x+(sx+.5)/4,v=y+(sy+.5)/4;bool inside=false;for(std::size_t i=0,j=poly.size()-1;i<poly.size();j=i++){auto a=poly[i],z=poly[j];if((a.y>v)!=(z.y>v)&&u<(z.x-a.x)*(v-a.y)/(z.y-a.y)+a.x)inside=!inside;}cov+=inside;}if(cov)ref[y*stride+x]=source_over(ref[y*stride+x],ink,(cov*255+8)/16);}
+ assert(got==ref);};
+ compare({{-5,0},{520,12},{2,15},{550,-2}},530,16);
+ std::mt19937 rng(1234);for(int i=0;i<100;++i){std::vector<FPoint> poly;for(int j=0;j<3+i%18;++j)poly.push_back({double(int(rng()%150)-25)/4,double(int(rng()%150)-25)/4});compare(poly,32,32);}
 }

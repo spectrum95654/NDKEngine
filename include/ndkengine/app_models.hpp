@@ -4,6 +4,7 @@
 #include "renderer.hpp"
 #include "models/GDIScrollModel.hpp"
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -40,7 +41,16 @@ public:
  bool redo(){if(redo_.empty())return false;undo_.push_back(state_);state_=std::move(redo_.back());redo_.pop_back();return true;}
  std::string display()const {if(kind_==EditKind::Password){std::u16string m;for(auto c:text())if(!low(c))m+=u'\u2022';return utf8(m);}return utf8(text());}
 };
-struct DamageRegion { Rect rect{}; void clear(){rect={};} bool empty()const{return rect.w<=0||rect.h<=0;} void add(Rect r,Rect bounds) noexcept {using I=std::int64_t;auto x=std::max<I>(r.x,bounds.x),y=std::max<I>(r.y,bounds.y),z=std::min<I>(I(r.x)+r.w,I(bounds.x)+bounds.w),b=std::min<I>(I(r.y)+r.h,I(bounds.y)+bounds.h);if(z<=x||b<=y)return;if(!empty()){x=std::min<I>(x,rect.x);y=std::min<I>(y,rect.y);z=std::max<I>(z,I(rect.x)+rect.w);b=std::max<I>(b,I(rect.y)+rect.h);}rect={int(x),int(y),int(z-x),int(b-y)};} };
+struct DamageRegion {
+ Rect rect{};std::array<Rect,8> parts{};std::size_t count=0;
+ void clear()noexcept{rect={};count=0;}
+ bool empty()const noexcept{return rect.w<=0||rect.h<=0;}
+ static Rect unite(Rect a,Rect b)noexcept{using I=std::int64_t;I x=std::min(a.x,b.x),y=std::min(a.y,b.y),z=std::max(I(a.x)+a.w,I(b.x)+b.w),d=std::max(I(a.y)+a.h,I(b.y)+b.h);return {int(x),int(y),int(std::min<I>(INT32_MAX,z-x)),int(std::min<I>(INT32_MAX,d-y))};}
+ void add(Rect r,Rect bounds)noexcept{using I=std::int64_t;if(r.w<=0||r.h<=0||bounds.w<=0||bounds.h<=0)return;I x=std::max(r.x,bounds.x),y=std::max(r.y,bounds.y),z=std::min(I(r.x)+r.w,I(bounds.x)+bounds.w),d=std::min(I(r.y)+r.h,I(bounds.y)+bounds.h);if(z<=x||d<=y)return;Rect q{int(x),int(y),int(z-x),int(d-y)};rect=empty()?q:unite(rect,q);
+  for(std::size_t i=0;i<count;){auto a=parts[i];if(I(q.x)<=I(a.x)+a.w&&I(a.x)<=I(q.x)+q.w&&I(q.y)<=I(a.y)+a.h&&I(a.y)<=I(q.y)+q.h){q=unite(q,a);parts[i]=parts[--count];i=0;}else ++i;}
+  if(count==parts.size()){parts[0]=rect;count=1;}else parts[count++]=q;
+ }
+};
 struct Insets {int left=0,top=0,right=0,bottom=0,ime=0; Rect work(int w,int h)const {int l=std::clamp(left,0,std::max(0,w)),t=std::clamp(top,0,std::max(0,h));return {l,t,std::max(0,w-l-std::clamp(right,0,w-l)),std::max(0,h-t-std::clamp(std::max(bottom,ime),0,h-t))};}};
 class LayoutManager {Rect work_;int gap_,y_;public: LayoutManager(Rect r,int gap):work_(r),gap_(std::max(0,gap)),y_(r.y){} Rect next(int height){Rect r{work_.x,y_,work_.w,std::max(0,height)};y_=int(std::clamp<std::int64_t>(std::int64_t(y_)+r.h+gap_,INT32_MIN,INT32_MAX));return r;} std::vector<Rect> columns(Rect r,int n)const{n=std::clamp(n,1,128);int gap=std::min(gap_,std::max(0,r.w)/n),w=std::max(0,r.w-gap*(n-1));std::vector<Rect> v;for(int i=0;i<n;++i){int a=int(std::int64_t(w)*i/n),b=int(std::int64_t(w)*(i+1)/n);v.push_back({r.x+a+i*gap,r.y,b-a,r.h});}return v;}};
 class NavigationManager {std::vector<int> stack_{0};public:int current()const{return stack_.back();}void push(int p){if(p!=current()){if(stack_.size()>=128)stack_.erase(stack_.begin()+1);stack_.push_back(p);}}bool can_back()const noexcept{return stack_.size()>1;}bool back(){if(!can_back())return false;stack_.pop_back();return true;}};

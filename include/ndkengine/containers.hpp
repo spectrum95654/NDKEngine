@@ -15,6 +15,7 @@ inline bool flow_layout(Rect bounds,int gap_x,int gap_y,const FlowItem* items,Re
 struct SplitRects {Rect first,divider,second;};
 class SplitView {
  double ratio_=.5;
+ int grab_=0;bool dragging_=false;
 public:
  double ratio()const noexcept{return ratio_;}
  void set_ratio(double v)noexcept{if(std::isfinite(v))ratio_=std::clamp(v,0.,1.);}
@@ -24,8 +25,13 @@ public:
   if(vertical)return {{b.x,b.y,b.w,a},{b.x,b.y+a,b.w,divider},{b.x,b.y+a+divider,b.w,z}};
   return {{b.x,b.y,a,b.h},{b.x+a,b.y,divider,b.h},{b.x+a+divider,b.y,z,b.h}};
  }
+ // Preserve the point at which the pointer grabbed the divider (including hit slop).
+ void begin_drag(Rect b,bool vertical,int divider,int pointer,int minimum_first=0,int minimum_second=0)noexcept {
+  auto r=layout(b,vertical,divider,minimum_first,minimum_second);grab_=pointer-(vertical?r.divider.y:r.divider.x);dragging_=true;
+ }
+ void end_drag()noexcept{dragging_=false;}
  bool drag(Rect b,bool vertical,int divider,int pointer,int minimum_first=0,int minimum_second=0)noexcept {
-  int extent=std::max(0,vertical?b.h:b.w),d=std::clamp(divider,0,extent),space=extent-d;if(!space)return false;double old=ratio_;set_ratio((double(pointer)-(vertical?b.y:b.x)-d*.5)/space);auto r=layout(b,vertical,d,minimum_first,minimum_second);set_ratio(double(vertical?r.first.h:r.first.w)/space);return old!=ratio_;
+  int extent=std::max(0,vertical?b.h:b.w),d=std::clamp(divider,0,extent),space=extent-d;if(!space)return false;auto before=layout(b,vertical,d,minimum_first,minimum_second);set_ratio((double(pointer)-(vertical?b.y:b.x)-(dragging_?double(grab_):d*.5))/space);auto r=layout(b,vertical,d,minimum_first,minimum_second);set_ratio(double(vertical?r.first.h:r.first.w)/space);return (vertical?before.first.h:before.first.w)!=(vertical?r.first.h:r.first.w);
  }
 };
 }
