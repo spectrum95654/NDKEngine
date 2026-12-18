@@ -50,7 +50,7 @@ jobs:
           python3 tools/verify_apk.py studio/build/outputs/apk/release/studio-release-unsigned.apk
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 4 studio/build/outputs/apk/release/studio-release-unsigned.apk
           mkdir -p dist
-          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.1.0-dev1-arm64-unsigned.apk
+          cp studio/build/outputs/apk/release/studio-release-unsigned.apk dist/NDKEngineStudio-v0.2.0-dev1-arm64-unsigned.apk
           archive=$(find studio/.cxx -name libNDKEngine.a -print -quit)
           test -n "$archive"
           cp "$archive" dist/libNDKEngine.a

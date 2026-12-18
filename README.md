@@ -58,3 +58,7 @@ Validado localmente el núcleo C++ sobre Linux x86_64 usando GCC 14, no el APK. 
 La fuente bitmap es deliberadamente mínima, no adecuada para una aplicación final; falta motor de texto Unicode, IME, accesibilidad, persistencia, insets, controles completos y antialiasing. El backend v0.1 redibuja toda la superficie cuando hay un cambio (no un bucle de FPS), sin optimización de regiones sucias por ahora. Las primitivas reemplazan píxeles; no implementan mezcla alfa.
  
 No se modificó GDIEngine ni GitHubManagerNative.
+
+## NDKEngine 0.2.0-dev1 — migración GDIEngine
+
+La capa de gráficos, iconos y controles se amplía con los modelos portátiles de GDIEngine v0.8.45. Ver [inventario de módulos, alcance y validación](docs/MIGRATION_GDIENGINE_0.8.45.md). Las secciones anteriores describen la base v0.1.0; la fuente diagnóstica, la firma Debug efímera y el empaquetado nativo siguen vigentes. El catálogo Android nuevo requiere validación en dispositivo.

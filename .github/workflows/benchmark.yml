@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v4
       - name: Android NDK
         run: sdkmanager "ndk;28.2.13676358"
       - name: Cross-compile ARM64 benchmark for device
@@ -33,7 +34,7 @@ jobs:
             -DNDKE_BUILD_STUDIO=OFF -DNDKE_BUILD_BENCHMARK=ON -DNDKE_BUILD_DEVICE_TESTS=ON
           cmake --build build-bench-arm64 --parallel
           mkdir -p dist
-          cp build-bench-arm64/ndke_benchmark build-bench-arm64/ndke_device_tests dist/
+          cp build-bench-arm64/ndke_benchmark build-bench-arm64/ndke_device_tests build-bench-arm64/ndke_device_graphics_tests dist/
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark-android-arm64
