@@ -1,4 +1,4 @@
-# NDKEngine v0.5.2-dev1
+# NDKEngine v0.5.2-dev2
 **Abel Elias Ledo Amachi** — motor gráfico nativo experimental para Android. Las secciones iniciales conservan la descripción histórica del prototipo v0.1.0. Para el estado actual, ver [migración sin DEX](docs/VALIDATION_0.5.1.md) y [auditoría histórica de los 42 puntos](docs/VALIDATION_0.5.0.md).
 
 ## Objetivo
@@ -93,3 +93,7 @@ Se corrige `AttachCurrentThread` en `src/android_platform.cpp` usando la interfa
 Los seis campos usan un `EditText` del framework, alojado en un `PopupWindow` no modal del tamaño de la casilla (sin diálogo de edición, sin casilla de confirmación). La ventana separada es necesaria porque NativeActivity entrega su superficie al renderizador C++. El valor se valida al terminar. La app consulta geometría/cierre cada 150 ms exclusivamente durante la sesión de edición, sin polling en reposo. En API 30+ intenta detectar la ocultación del IME para terminar la edición. Los ajustes de geometría y el teclado deben validarse físicamente.
 
 Studio incluye un explorador de rutas locales C++ (`file_picker.hpp`) que reutiliza `VirtualList` y `TaskManager`. Se inicia en el almacenamiento compartido autorizado; permite navegar, filtrar por extensión, ordenar por nombre/fecha/tamaño, crear carpetas y seleccionar archivos/carpetas. Recuerda la última ubicación en almacenamiento privado. En Android 11+ requiere activar manualmente el permiso de todos los archivos; no es SAF. El permiso se declara solamente en el manifiesto de Studio, no es obligatorio para aplicaciones consumidoras. En Android 8–10 se solicita el permiso de almacenamiento clásico; volver a pulsar el selector comprueba de nuevo el permiso. Ver [validación](docs/VALIDATION_0.5.2.md).
+
+## 0.5.2-dev2 — hotfix de compilación
+
+Compatibilidad con los iteradores de `std::filesystem::path` de libc++ (Android NDK r28): referencia constante para los componentes de ruta en `FilePicker::checked`. Sin cambios funcionales, de permisos ni de política sin DEX.

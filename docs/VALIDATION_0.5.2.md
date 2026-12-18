@@ -28,3 +28,7 @@
 ## Pruebas locales
 
 El modelo de archivos se compiló con Clang C++17 y ASan/UBSan; prueba con directorios y archivos temporales reales. Sintaxis de android_platform.cpp, android_entry.cpp y studio.cpp con cabeceras JNI host adaptadas a firma NDK y stubs de Android: no equivale a compilar con el NDK ni verifica las firmas Java en tiempo de ejecución. Las nueve pruebas de empaquetado usan APK sintéticos. No se ha generado APK real en este entorno.
+
+## Hotfix 0.5.2-dev2
+
+El run 50339154217 mostró un error de compilación en `file_picker.hpp:18`: libc++ devuelve componentes de ruta temporales, incompatibles con `auto&`. Se usa `const auto&` para aceptar tanto temporales como referencias. La lógica de validación se conserva. Se revisaron los demás usos de `std::filesystem` del proyecto. `versionCode` pasa de 8 a 9. Compilación Android real y pruebas en teléfono pendientes.
