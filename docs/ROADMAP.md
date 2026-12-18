@@ -36,3 +36,7 @@ Retirada del DEX propio. Validar en Android los servicios JNI portados, el cierr
 ## 0.5.1-dev2
 
 Hotfix de compilación JNI NDK r28; repetir CI y validar en dispositivo. No cambia el alcance funcional de dev1.
+
+## 0.5.2-dev1
+
+Edición de texto en campo con ventana de tamaño del control y explorador de rutas local. Pendiente probar posición, composición IME, cierre y permisos reales en Android; SAF con nuevas URI continúa no disponible sin puente de callbacks. Ver `VALIDATION_0.5.2.md`.

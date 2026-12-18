@@ -6,6 +6,8 @@
 #include <condition_variable>
 #include <thread>
 #include <cstdio>
+#include <algorithm>
+#include "ndkengine/ui.hpp"
 #include <fcntl.h>
 #include <mutex>
 #include <stdexcept>
@@ -51,40 +53,55 @@ std::atomic<std::uint64_t> sequence{1};
 struct AndroidPlatformState {
  ANativeActivity* a{}; ALooper* main{};int fd=-1;ALooper* owner{};bool closing=false,owner_claimed=false;std::mutex lock;std::deque<Request> queue;std::vector<PlatformResult> replies;size_t outstanding=0;
  std::condition_variable cv;std::deque<Request> io_queue;std::thread worker;
- jobject dialog{},field{},accept{};std::uint64_t dialog_id=0;int edit_kind=-1;size_t edit_limit=0;
- void (*old_destroy)(ANativeActivity*){};void (*old_focus)(ANativeActivity*,int){};void (*old_resume)(ANativeActivity*){};
+ jobject dialog{},field{},accept{};
+ jobject inline_popup{},inline_field{};std::uint64_t inline_id=0;int inline_kind=-1;size_t inline_limit=0;bool inline_secure=false,inline_ime_seen=false,inline_screen=false,activity_paused=false;int ix=0,iy=0,iw=0,ih=0;std::uint64_t dialog_id=0;int edit_kind=-1;size_t edit_limit=0;
+ void (*old_destroy)(ANativeActivity*){};void (*old_focus)(ANativeActivity*,int){};void (*old_resume)(ANativeActivity*){};void (*old_pause)(ANativeActivity*){};
  void reply(std::uint64_t id,int status,std::string value={}){std::lock_guard<std::mutex> g(lock);if(closing||!owner)return;replies.push_back({id,status,std::move(value)});ALooper_wake(owner);}
  void clear_dialog(Jni& j){for(auto p:{dialog,field,accept})if(p)j.e->DeleteGlobalRef(p);dialog=field=accept=nullptr;dialog_id=0;edit_kind=-1;edit_limit=0;}
  void finish_dialog(){if(!dialog)return;Jni j{a->env};Frame f(j.e);auto id=dialog_id;try{if(!f.ok)throw JniError("JNI sin memoria");if(j.boolean(dialog,"isShowing","()Z"))return;bool save=!accept||j.boolean(accept,"isChecked","()Z");std::string value;if(save&&field&&edit_kind!=5){value=j.as_text(j.obj(field,"getText","()Landroid/text/Editable;"));auto u=utf16(value);TextEditModel model(static_cast<EditKind>(edit_kind),edit_limit);if(!model.assign(u)||(edit_kind==4&&u.find_first_of(u"0123456789")==std::u16string::npos))throw JniError("Texto inválido");}clear_dialog(j);reply(id,save?1:0,std::move(value));}catch(const std::exception& x){clear_dialog(j);reply(id,-1,x.what());}}
  void show_dialog(Jni& j,const Request& r){
   finish_dialog();if(dialog){reply(r.id,-1,"Diálogo ocupado");return;}
-  bool editing=r.op=="edit";int kind=editing?r.flags&255:-1;size_t limit=editing?size_t((unsigned(r.flags)>>8)&0x1ffff):0;if(editing&&(kind<0||kind>5||limit>65536))throw JniError("Tipo de campo inválido");
-  bool dark=editing?(r.flags&0x40000000)!=0:(r.flags&256)!=0;
+  bool dark=(r.flags&256)!=0,confirm=(r.flags&255)==1;
   auto theme=j.staticint("android/R$style",dark?"Theme_Material_Dialog_Alert":"Theme_Material_Light_Dialog_Alert");
   auto b=j.make("android/app/AlertDialog$Builder","(Landroid/content/Context;I)V",a->clazz,theme);
-  auto ctx=j.need(j.obj(b,"getContext","()Landroid/content/Context;"));
   j.obj(b,"setTitle","(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;",j.str(r.arg));
-  jobject edit=nullptr,check=nullptr;
-  bool confirm=editing?kind!=5:(r.flags&255)==1;
-  if(editing||confirm){
-   auto layout=j.make("android/widget/LinearLayout","(Landroid/content/Context;)V",ctx);j.call(layout,"setOrientation","(I)V",jint(1));
-   auto res=j.need(j.obj(ctx,"getResources","()Landroid/content/res/Resources;"));auto dm=j.need(j.obj(res,"getDisplayMetrics","()Landroid/util/DisplayMetrics;"));auto dfield=j.need(j.e->GetFieldID(j.e->GetObjectClass(dm),"density","F"));int pad=int(20*j.e->GetFloatField(dm,dfield));j.call(layout,"setPadding","(IIII)V",pad,pad,pad,0);
-   if(editing){edit=j.make("android/widget/EditText","(Landroid/content/Context;)V",ctx);j.call(edit,"setTextSize","(F)V",jfloat(14));j.call(edit,"setSingleLine","(Z)V",jboolean(kind!=1));int type=kind==4?2|4096|8192:1|(kind==1?131072:kind==3?128|524288:kind==2?524288:0);j.call(edit,"setInputType","(I)V",jint(type));
-    auto filters=j.need(j.e->NewObjectArray(1,j.cls("android/text/InputFilter"),nullptr));auto filter=j.make("android/text/InputFilter$LengthFilter","(I)V",jint(limit));j.e->SetObjectArrayElement(filters,0,filter);j.check();j.call(edit,"setFilters","([Landroid/text/InputFilter;)V",filters);j.call(edit,"setSaveEnabled","(Z)V",jboolean(false));j.call(edit,"setText","(Ljava/lang/CharSequence;)V",j.str(r.value));j.call(edit,"setSelection","(I)V",j.integer(edit,"length","()I"));
-    if(kind==1){j.call(edit,"setMinLines","(I)V",4);j.call(edit,"setMaxLines","(I)V",8);j.call(edit,"setGravity","(I)V",48);}
-    if(kind==5){j.call(edit,"setKeyListener","(Landroid/text/method/KeyListener;)V",static_cast<jobject>(nullptr));j.call(edit,"setTextIsSelectable","(Z)V",jboolean(true));}
-    if(kind==2)j.call(edit,"setImeOptions","(I)V",3);
-    j.call(layout,"addView","(Landroid/view/View;)V",edit);
-   }else{auto label=j.make("android/widget/TextView","(Landroid/content/Context;)V",ctx);j.call(label,"setText","(Ljava/lang/CharSequence;)V",j.str(r.value));j.call(layout,"addView","(Landroid/view/View;)V",label);}
-   if(confirm){check=j.make("android/widget/CheckBox","(Landroid/content/Context;)V",ctx);j.call(check,"setText","(Ljava/lang/CharSequence;)V",j.str(editing?"Guardar cambios al cerrar":"Confirmar al cerrar"));j.call(check,"setChecked","(Z)V",jboolean(false));j.call(layout,"addView","(Landroid/view/View;)V",check);}
-   j.obj(b,"setView","(Landroid/view/View;)Landroid/app/AlertDialog$Builder;",layout);
-  }else j.obj(b,"setMessage","(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;",j.str(r.value));
+  jobject check=nullptr;
+  if(confirm){auto ctx=j.need(j.obj(b,"getContext","()Landroid/content/Context;"));auto layout=j.make("android/widget/LinearLayout","(Landroid/content/Context;)V",ctx);j.call(layout,"setOrientation","(I)V",1);auto label=j.make("android/widget/TextView","(Landroid/content/Context;)V",ctx);j.call(label,"setText","(Ljava/lang/CharSequence;)V",j.str(r.value));j.call(layout,"addView","(Landroid/view/View;)V",label);check=j.make("android/widget/CheckBox","(Landroid/content/Context;)V",ctx);j.call(check,"setText","(Ljava/lang/CharSequence;)V",j.str("Confirmar al cerrar"));j.call(layout,"addView","(Landroid/view/View;)V",check);j.obj(b,"setView","(Landroid/view/View;)Landroid/app/AlertDialog$Builder;",layout);}
+  else j.obj(b,"setMessage","(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;",j.str(r.value));
   j.obj(b,"setPositiveButton","(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;",j.str("Cerrar"),static_cast<jobject>(nullptr));
-  auto d=j.need(j.obj(b,"create","()Landroid/app/AlertDialog;"));auto win=j.need(j.obj(d,"getWindow","()Landroid/view/Window;"));
-  if(kind==3)j.call(win,"addFlags","(I)V",8192); // FLAG_SECURE before showing password
-  if(editing&&kind!=5){j.boolean(edit,"requestFocus","()Z");j.call(win,"setSoftInputMode","(I)V",jint(16|5));}
-  try{dialog=j.need(j.e->NewGlobalRef(d));if(edit)field=j.need(j.e->NewGlobalRef(edit));if(check)accept=j.need(j.e->NewGlobalRef(check));dialog_id=r.id;edit_kind=kind;edit_limit=limit;j.call(d,"show","()V");}
-  catch(...){clear_dialog(j);throw;}
+  auto d=j.need(j.obj(b,"create","()Landroid/app/AlertDialog;"));try{dialog=j.need(j.e->NewGlobalRef(d));if(check)accept=j.need(j.e->NewGlobalRef(check));dialog_id=r.id;j.call(d,"show","()V");}catch(...){clear_dialog(j);throw;}
+ }
+ static jint color(Pixel p){return jint(0xff000000u|((p&255u)<<16)|(p&0xff00u)|((p>>16)&255u));}
+ void clear_inline(Jni& j){if(inline_popup){try{j.call(inline_popup,"dismiss","()V");}catch(...){}j.e->DeleteGlobalRef(inline_popup);}if(inline_field)j.e->DeleteGlobalRef(inline_field);if(inline_secure){try{j.call(j.need(j.obj(a->clazz,"getWindow","()Landroid/view/Window;")),"clearFlags","(I)V",8192);}catch(...){}}inline_popup=inline_field=nullptr;inline_id=0;inline_kind=-1;inline_secure=false;inline_ime_seen=false;inline_screen=false;}
+ void finish_inline(Jni& j,bool force){if(!inline_popup)return;auto id=inline_id;try{if(!force&&j.boolean(inline_popup,"isShowing","()Z"))return;std::string text;if(inline_kind!=5){text=j.as_text(j.obj(inline_field,"getText","()Landroid/text/Editable;"));TextEditModel m(static_cast<EditKind>(inline_kind),inline_limit);if(!m.assign(utf16(text)))throw JniError("Texto inválido");}clear_inline(j);reply(id,1,std::move(text));}catch(const std::exception& e){clear_inline(j);reply(id,-1,e.what());}}
+ void close_inline(){Jni j{a->env};Frame f(j.e);if(f.ok)finish_inline(j,true);}
+ // NativeActivity owns its drawing surface. A field-sized PopupWindow is a separate
+ // framework surface, not a modal dialog, and keeps native IME/selection working.
+ void show_inline(Jni& j,const Request& r){
+  if(activity_paused)throw JniError("Actividad en segundo plano");finish_inline(j,true);int x,y,w,h,px,pad,rad,stroke;char extra;
+  if(std::sscanf(r.arg.c_str(),"%d,%d,%d,%d,%d,%d,%d,%d%c",&x,&y,&w,&h,&px,&pad,&rad,&stroke,&extra)!=8||w<1||h<1||w>8192||h>8192||px<1||px>256||pad<0||pad>256||rad<0||rad>256||stroke<1||stroke>32)throw JniError("Geometría de edición inválida");
+  int kind=r.flags&255;size_t limit=(unsigned(r.flags)>>8)&0x1ffff;if(kind>5||limit>65536)throw JniError("Tipo de campo inválido");
+  auto theme=(r.flags&0x40000000)?dark_theme():light_theme();auto edit=j.make("android/widget/EditText","(Landroid/content/Context;)V",a->clazz);
+  j.call(edit,"setSingleLine","(Z)V",jboolean(kind!=1));int type=kind==4?2|4096|8192:1|(kind==1?131072:kind==3?128|524288:kind==2?524288:0);j.call(edit,"setInputType","(I)V",type);j.call(edit,"setTextSize","(IF)V",0,jfloat(px));j.call(edit,"setTextColor","(I)V",color(theme.text));j.call(edit,"setHintTextColor","(I)V",color(theme.muted));j.call(edit,"setHint","(Ljava/lang/CharSequence;)V",j.str("Escribe aquí"));
+  j.call(edit,"setGravity","(I)V",kind==1?48|3:16|3);j.call(edit,"setIncludeFontPadding","(Z)V",jboolean(false));j.call(edit,"setPadding","(IIII)V",pad,kind==1?pad/2:0,pad,kind==1?pad/2:0);
+  auto bg=j.make("android/graphics/drawable/GradientDrawable","()V");j.call(bg,"setColor","(I)V",color(theme.surface));j.call(bg,"setCornerRadius","(F)V",jfloat(rad));j.call(bg,"setStroke","(II)V",stroke,color(theme.accent));j.call(edit,"setBackground","(Landroid/graphics/drawable/Drawable;)V",bg);j.call(edit,"setPadding","(IIII)V",pad,kind==1?pad/2:0,pad,kind==1?pad/2:0);
+  auto filters=j.need(j.e->NewObjectArray(1,j.cls("android/text/InputFilter"),nullptr));j.e->SetObjectArrayElement(filters,0,j.make("android/text/InputFilter$LengthFilter","(I)V",jint(limit)));j.check();j.call(edit,"setFilters","([Landroid/text/InputFilter;)V",filters);j.call(edit,"setSaveEnabled","(Z)V",jboolean(false));j.call(edit,"setText","(Ljava/lang/CharSequence;)V",j.str(r.value));
+  if(kind==5){j.call(edit,"setKeyListener","(Landroid/text/method/KeyListener;)V",static_cast<jobject>(nullptr));j.call(edit,"setTextIsSelectable","(Z)V",jboolean(true));}else j.call(edit,"setSelection","(I)V",j.integer(edit,"length","()I"));
+  if(kind!=1)j.call(edit,"setImeOptions","(I)V",kind==2?3:6);
+  auto popup=j.make("android/widget/PopupWindow","(Landroid/view/View;IIZ)V",edit,w,h,jboolean(true));auto transparent=j.make("android/graphics/drawable/ColorDrawable","(I)V",0);j.call(popup,"setBackgroundDrawable","(Landroid/graphics/drawable/Drawable;)V",transparent);j.call(popup,"setOutsideTouchable","(Z)V",jboolean(true));j.call(popup,"setInputMethodMode","(I)V",kind==5?2:1);j.call(popup,"setSoftInputMode","(I)V",kind==5?3:16|5);j.call(popup,"setAnimationStyle","(I)V",0);
+  try{inline_popup=j.need(j.e->NewGlobalRef(popup));inline_field=j.need(j.e->NewGlobalRef(edit));inline_id=r.id;inline_kind=kind;inline_limit=limit;ix=x;iy=y;iw=w;ih=h;
+   if(kind==3){auto win=j.need(j.obj(a->clazz,"getWindow","()Landroid/view/Window;"));auto attr=j.need(j.obj(win,"getAttributes","()Landroid/view/WindowManager$LayoutParams;"));if(!(j.intfield(attr,"flags")&8192)){j.call(win,"addFlags","(I)V",8192);inline_secure=true;}}
+   auto decor=j.decor(a->clazz);if(j.staticint("android/os/Build$VERSION","SDK_INT")>=29){j.call(popup,"setIsLaidOutInScreen","(Z)V",jboolean(true));inline_screen=true;auto loc=screen_location(j,decor);x+=loc.first;y+=loc.second;}j.boolean(edit,"requestFocus","()Z");j.call(popup,"showAtLocation","(Landroid/view/View;III)V",decor,51,x,y);
+   if(kind!=5){auto imm=j.service(a->clazz,"input_method");j.boolean(imm,"showSoftInput","(Landroid/view/View;I)Z",edit,1);}
+  }catch(...){clear_inline(j);throw;}
+ }
+ std::pair<int,int> screen_location(Jni& j,jobject view){auto arr=j.need(j.e->NewIntArray(2));j.call(view,"getLocationOnScreen","([I)V",arr);jint loc[2]{};j.e->GetIntArrayRegion(arr,0,2,loc);j.check();return {loc[0],loc[1]};}
+ std::string poll_inline(Jni& j,const Request& r){finish_inline(j,false);if(!inline_popup)return {};int x,y,w,h;char extra;if(std::sscanf(r.arg.c_str(),"%d,%d,%d,%d%c",&x,&y,&w,&h,&extra)!=4||w<1||h<1||w>8192||h>8192)throw JniError("Geometría inválida");
+  auto rect=j.make("android/graphics/Rect","()V");j.call(inline_field,"getWindowVisibleDisplayFrame","(Landroid/graphics/Rect;)V",rect);auto decor=j.decor(a->clazz);auto loc=screen_location(j,decor);int bottom=j.intfield(rect,"bottom")-loc.second;
+  if(inline_kind!=5&&j.staticint("android/os/Build$VERSION","SDK_INT")>=30){auto insets=j.obj(inline_field,"getRootWindowInsets","()Landroid/view/WindowInsets;");if(insets){auto type=j.cls("android/view/WindowInsets$Type");auto mask=j.e->CallStaticIntMethod(type,j.sm(type,"ime","()I"));j.check();bool visible=j.boolean(insets,"isVisible","(I)Z",mask);if(!visible&&inline_ime_seen){finish_inline(j,true);return {};}inline_ime_seen=inline_ime_seen||visible;}}
+
+  if(x!=ix||y!=iy||w!=iw||h!=ih){j.call(inline_popup,"update","(IIII)V",x+(inline_screen?loc.first:0),y+(inline_screen?loc.second:0),w,h);ix=x;iy=y;iw=w;ih=h;}
+  return std::to_string(bottom);
  }
  // The worker is lazy and uses only non-UI framework methods. It is joined on destruction.
  bool stopped(){std::lock_guard<std::mutex> g(lock);return closing;}
@@ -130,9 +147,13 @@ struct AndroidPlatformState {
   if(env)vm->DetachCurrentThread();
  }
  void execute(const Request& r){Jni j{a->env};Frame f(j.e);try{if(!f.ok)throw JniError("JNI sin memoria");auto act=a->clazz;auto& op=r.op;
-  if(op=="edit"||op=="dialog"){show_dialog(j,r);return;}
+  if(op=="edit-inline"){show_inline(j,r);return;}
+  if(op=="dialog"){show_dialog(j,r);return;}
   std::string value;int status=1;
-  if(op=="clipboard-set"){auto cm=j.service(act,"clipboard");auto clip=j.need(j.so(j.cls("android/content/ClipData"),"newPlainText","(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;",j.str("NDKEngine"),j.str(r.value)));j.call(cm,"setPrimaryClip","(Landroid/content/ClipData;)V",clip);}
+  if(op=="edit-poll"){try{value=poll_inline(j,r);}catch(...){auto id=inline_id;clear_inline(j);if(id)reply(id,-1,"No se pudo actualizar el editor");throw;}}
+  else if(op=="edit-close"){finish_inline(j,true);}
+  else if(op=="storage-access"){auto sdk=j.staticint("android/os/Build$VERSION","SDK_INT");bool allowed=false;if(sdk>=30){auto env=j.cls("android/os/Environment");allowed=j.e->CallStaticBooleanMethod(env,j.sm(env,"isExternalStorageManager","()Z"));j.check();}else allowed=j.integer(act,"checkSelfPermission","(Ljava/lang/String;)I",j.str("android.permission.WRITE_EXTERNAL_STORAGE"))==0;if(allowed){auto dir=j.need(j.so(j.cls("android/os/Environment"),"getExternalStorageDirectory","()Ljava/io/File;"));value=j.as_text(j.obj(dir,"getAbsolutePath","()Ljava/lang/String;"));}else{status=-2;value="Autoriza el almacenamiento y vuelve a abrir el selector";if(r.flags){if(sdk>=30){auto name=j.as_text(j.obj(act,"getPackageName","()Ljava/lang/String;"));auto uri=j.need(j.so(j.cls("android/net/Uri"),"parse","(Ljava/lang/String;)Landroid/net/Uri;",j.str("package:"+name)));try{auto i=j.make("android/content/Intent","(Ljava/lang/String;Landroid/net/Uri;)V",j.str("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION"),uri);j.call(act,"startActivity","(Landroid/content/Intent;)V",i);}catch(const JniError&){auto i=j.make("android/content/Intent","(Ljava/lang/String;)V",j.str("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION"));j.call(act,"startActivity","(Landroid/content/Intent;)V",i);}}else j.call(act,"requestPermissions","([Ljava/lang/String;I)V",j.strings({"android.permission.READ_EXTERNAL_STORAGE","android.permission.WRITE_EXTERNAL_STORAGE"}),71);}}}
+  else if(op=="clipboard-set"){auto cm=j.service(act,"clipboard");auto clip=j.need(j.so(j.cls("android/content/ClipData"),"newPlainText","(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;",j.str("NDKEngine"),j.str(r.value)));j.call(cm,"setPrimaryClip","(Landroid/content/ClipData;)V",clip);}
   else if(op=="clipboard-get"){auto cm=j.service(act,"clipboard");auto clip=j.obj(cm,"getPrimaryClip","()Landroid/content/ClipData;");if(clip&&j.integer(clip,"getItemCount","()I")>0){auto item=j.need(j.obj(clip,"getItemAt","(I)Landroid/content/ClipData$Item;",0));value=j.as_text(j.obj(item,"coerceToText","(Landroid/content/Context;)Ljava/lang/CharSequence;",act));}}
   else if(op=="settings-get"||op=="settings-set"){auto prefs=j.need(j.obj(act,"getSharedPreferences","(Ljava/lang/String;I)Landroid/content/SharedPreferences;",j.str("ndke"),0));if(op=="settings-get")value=j.text(static_cast<jstring>(j.obj(prefs,"getString","(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",j.str(r.arg),j.str(r.value))));else{auto ed=j.need(j.obj(prefs,"edit","()Landroid/content/SharedPreferences$Editor;"));j.obj(ed,"putString","(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;",j.str(r.arg),j.str(r.value));j.call(ed,"apply","()V");}}
   else if(op=="theme"){auto res=j.need(j.obj(act,"getResources","()Landroid/content/res/Resources;"));auto cfg=j.need(j.obj(res,"getConfiguration","()Landroid/content/res/Configuration;"));value=(j.intfield(cfg,"uiMode")&48)==32?"dark":"light";}
@@ -153,11 +174,12 @@ namespace {
 std::shared_ptr<AndroidPlatformState> lookup(ANativeActivity* a){std::lock_guard<std::mutex> g(registry_lock);auto it=registry.find(a);return it==registry.end()?nullptr:it->second;}
 int dispatch(int fd,int events,void* ptr){auto& s=*static_cast<AndroidPlatformState*>(ptr);if(!(events&ALOOPER_EVENT_INPUT))return 1;std::uint64_t n;while(read(fd,&n,sizeof(n))<0&&errno==EINTR){};std::deque<Request> q;{std::lock_guard<std::mutex> g(s.lock);q.swap(s.queue);}for(const auto& r:q)s.execute(r);return 1;}
 void focus(ANativeActivity* a,int focused){if(auto s=lookup(a)){if(focused)s->finish_dialog();if(s->old_focus)s->old_focus(a,focused);}}
-void resume(ANativeActivity* a){if(auto s=lookup(a)){s->finish_dialog();if(s->old_resume)s->old_resume(a);}}
-void destroy(ANativeActivity* a){auto s=lookup(a);if(!s)return;{std::lock_guard<std::mutex> g(s->lock);s->closing=true;s->queue.clear();s->io_queue.clear();}ALooper_removeFd(s->main,s->fd);close(s->fd);s->fd=-1;Jni j{a->env};Frame f(j.e);if(s->dialog){try{j.call(s->dialog,"dismiss","()V");}catch(...){}s->clear_dialog(j);}s->cv.notify_all();if(s->old_destroy)s->old_destroy(a);if(s->worker.joinable())s->worker.join();ALooper_release(s->main);{std::lock_guard<std::mutex> g(registry_lock);registry.erase(a);}}
+void pause(ANativeActivity* a){if(auto s=lookup(a)){s->activity_paused=true;s->close_inline();if(s->old_pause)s->old_pause(a);}}
+void resume(ANativeActivity* a){if(auto s=lookup(a)){s->activity_paused=false;s->finish_dialog();if(s->old_resume)s->old_resume(a);}}
+void destroy(ANativeActivity* a){auto s=lookup(a);if(!s)return;{std::lock_guard<std::mutex> g(s->lock);s->closing=true;s->queue.clear();s->io_queue.clear();}ALooper_removeFd(s->main,s->fd);close(s->fd);s->fd=-1;Jni j{a->env};Frame f(j.e);if(s->dialog){try{j.call(s->dialog,"dismiss","()V");}catch(...){}s->clear_dialog(j);}s->clear_inline(j);s->cv.notify_all();if(s->old_destroy)s->old_destroy(a);if(s->worker.joinable())s->worker.join();ALooper_release(s->main);{std::lock_guard<std::mutex> g(registry_lock);registry.erase(a);}}
 }
 bool attach_android_platform(ANativeActivity* a){if(!a||lookup(a))return false;auto loop=ALooper_forThread();if(!loop)return false;auto s=std::make_shared<AndroidPlatformState>();s->a=a;s->main=loop;s->fd=eventfd(0,EFD_CLOEXEC|EFD_NONBLOCK);if(s->fd<0)return false;ALooper_acquire(loop);if(ALooper_addFd(loop,s->fd,ALOOPER_POLL_CALLBACK,ALOOPER_EVENT_INPUT,dispatch,s.get())!=1){close(s->fd);ALooper_release(loop);return false;}std::lock_guard<std::mutex> g(registry_lock);registry.emplace(a,std::move(s));return true;}
-void hook_android_platform(ANativeActivity* a){if(auto s=lookup(a)){s->old_destroy=a->callbacks->onDestroy;s->old_focus=a->callbacks->onWindowFocusChanged;s->old_resume=a->callbacks->onResume;a->callbacks->onDestroy=destroy;a->callbacks->onWindowFocusChanged=focus;a->callbacks->onResume=resume;}}
+void hook_android_platform(ANativeActivity* a){if(auto s=lookup(a)){s->old_destroy=a->callbacks->onDestroy;s->old_focus=a->callbacks->onWindowFocusChanged;s->old_resume=a->callbacks->onResume;s->old_pause=a->callbacks->onPause;a->callbacks->onPause=pause;a->callbacks->onDestroy=destroy;a->callbacks->onWindowFocusChanged=focus;a->callbacks->onResume=resume;}}
 AndroidPlatform::AndroidPlatform(ANativeActivity* a,ALooper* loop):state_(lookup(a)){if(!state_||!loop){state_.reset();return;}std::lock_guard<std::mutex> g(state_->lock);if(state_->owner_claimed||state_->closing){state_.reset();return;}state_->owner_claimed=true;state_->owner=loop;ALooper_acquire(loop);}
 AndroidPlatform::~AndroidPlatform(){if(state_){std::lock_guard<std::mutex> g(state_->lock);if(state_->owner)ALooper_release(state_->owner);state_->owner=nullptr;state_->queue.clear();state_->io_queue.clear();state_->replies.clear();state_->outstanding=0;}}
 bool AndroidPlatform::ready()const{if(!state_)return false;std::lock_guard<std::mutex> g(state_->lock);return !state_->closing;}

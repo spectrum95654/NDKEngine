@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <string_view>
+#include "renderer.hpp"
 namespace ndke {
 struct PlatformResult {std::uint64_t id;int status;std::string value;}; // 1 success, 0 cancelled/denied, -1 failure, -2 unavailable
 // Main-thread JNI dispatcher. Attach before starting native_app_glue.
@@ -22,6 +23,13 @@ public:
  std::uint64_t request(std::string_view op,std::string_view arg={},std::string_view value={},int flags=0);
  std::vector<PlatformResult> drain();
  std::uint64_t dialog(std::string_view title,std::string_view message,bool confirm=false,bool dark=true){return request("dialog",title,message,(confirm?1:0)|(dark?256:0));}
+ // An editor session returns the final value on dismissal; poll only during editing.
+ std::uint64_t edit_inline(Rect r,std::string_view value,int flags,int text_px,int padding_px,int radius_px,int stroke_px){return request("edit-inline",std::to_string(r.x)+","+std::to_string(r.y)+","+std::to_string(r.w)+","+std::to_string(r.h)+","+std::to_string(text_px)+","+std::to_string(padding_px)+","+std::to_string(radius_px)+","+std::to_string(stroke_px),value,flags);}
+ std::uint64_t update_editor(Rect r){return request("edit-poll",std::to_string(r.x)+","+std::to_string(r.y)+","+std::to_string(r.w)+","+std::to_string(r.h));}
+ std::uint64_t close_editor(){return request("edit-close");}
+ // Returns the shared-storage root if granted. For a denied request, optionally opens settings.
+ std::uint64_t storage_access(bool ask=false){return request("storage-access",{},{},ask?1:0);}
+ // Legacy SAF requests require callbacks and remain unavailable without app DEX.
  std::uint64_t pick_file(std::string_view mime="*/*"){return request("pick-file",mime);}
  std::uint64_t pick_folder(){return request("pick-folder");}
  std::uint64_t create_file(std::string_view mime,std::string_view name){return request("create-file",mime,name);}
